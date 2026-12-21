@@ -150,6 +150,15 @@ function movingAverage(series, period) {
   return out;
 }
 
+// 漲跌幅基準：前一個交易日的收盤價（日 K 中比今天第一根 15 分 K 早半天以上的最後一根）。
+// 日 K 資料不齊時退回今天第一根 15 分 K。
+function prevClose(candles, fallback) {
+  const day = (candles && candles.day) || [], daily = (candles && candles.week) || [];
+  if (!day.length) return fallback;
+  for (let i = daily.length - 1; i >= 0; i--) if (daily[i].t < day[0].t - 12 * 3600 * 1000) return daily[i].close;
+  return day[0].close;
+}
+
 const np = x => { const v = Math.round(x * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const money = (x, d = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -283,7 +292,8 @@ function TradeScreen({ player, setPlayer, onSwitch }) {
   const assetCache = marketData && marketData.assets && marketData.assets[assetId];
   const price = (assetCache && assetCache.price) || 0;
   const series = (assetCache && assetCache.candles && assetCache.candles[tfKey]) || [];
-  const first = series.length ? series[0].close : price;
+  // 日線看今天漲跌（比前一交易日收盤）；週線看整段走勢的漲跌
+  const first = tfKey === 'day' ? prevClose(assetCache && assetCache.candles, price) : (series.length ? series[0].close : price);
   const chgPct = first ? ((price - first) / first) * 100 : 0;
 
   const holdings = player.holdings || {};
@@ -323,8 +333,7 @@ function TradeScreen({ player, setPlayer, onSwitch }) {
     e("div", { className: "assetTabs" }, ASSETS.map(a => {
       const ac = marketData && marketData.assets && marketData.assets[a.id];
       const p = (ac && ac.price) || 0;
-      const daySeries = (ac && ac.candles && ac.candles.day) || [];
-      const p1 = daySeries.length ? daySeries[0].close : p;
+      const p1 = prevClose(ac && ac.candles, p);
       const chg = p1 ? ((p - p1) / p1) * 100 : 0, up = chg >= 0;
       return e("button", { key: a.id, className: `assetTab ${a.id === assetId ? 'on' : ''}`, onClick: () => setAssetId(a.id) },
         e("div", { className: "nm" }, a.icon, " ", a.name),
