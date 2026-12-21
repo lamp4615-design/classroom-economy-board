@@ -86,7 +86,7 @@ body{margin:0;font-family:var(--cjk);color:var(--ink);background:var(--paper);-w
 .mfoot{display:flex;gap:8px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line);}
 .toasts{position:fixed;top:16px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:300;pointer-events:none;}
 .toast{background:var(--ink);color:#fff;padding:9px 16px;border-radius:22px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.22);}
-.toast.up{background:var(--green);}.toast.down{background:var(--red);}
+.toast.up{background:var(--green);}.toast.down{background:var(--red);}.toast.gain{background:var(--red);}.toast.loss{background:var(--green);}
 .board{display:flex;flex-direction:column;gap:8px;}
 .brow{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
 .rank{font-family:var(--mono);font-weight:800;font-size:18px;width:34px;text-align:center;color:var(--soft);}
@@ -112,14 +112,14 @@ body{margin:0;font-family:var(--cjk);color:var(--ink);background:var(--paper);-w
 .mkt-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;}
 .price{font-family:var(--mono);font-size:40px;font-weight:800;line-height:1;}
 .chg{font-family:var(--mono);font-weight:700;font-size:16px;padding:3px 8px;border-radius:8px;}
-.chg.up{background:var(--green-s);color:var(--green);}
-.chg.down{background:var(--red-s);color:var(--red);}
+.chg.up{background:var(--red-s);color:var(--red);}
+.chg.down{background:var(--green-s);color:var(--green);}
 .trade{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px;}
 @media(max-width:640px){.trade{grid-template-columns:1fr;}}
 .tcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;}
 .tcard h4{margin:0 0 10px;font-size:14px;}
 .pl{font-family:var(--mono);font-weight:800;font-size:20px;}
-.pl.up{color:var(--green);}.pl.down{color:var(--red);}
+.pl.up{color:var(--red);}.pl.down{color:var(--green);}
 .kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;}
 .kv .v{font-family:var(--mono);font-weight:700;}
 .hist{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;}
@@ -233,8 +233,8 @@ const ASSETS = [
 ];
 const assetById_ = id => ASSETS.find(a => a.id === id);
 const TIMEFRAMES = [
-  { key: 'day',  label: '日線' },
-  { key: 'week', label: '週線' }
+  { key: 'day',  label: '當天' },
+  { key: 'week', label: '近三個月' }
 ];
 // 漲跌幅基準：前一個交易日的收盤價（日 K 中比今天第一根 15 分 K 早半天以上的最後一根）。
 // 日 K 資料不齊時退回今天第一根 15 分 K。invest.html 有同一支函式，改的時候兩邊一起改。
@@ -261,8 +261,18 @@ function normalizeHoldings(s) {
   ASSETS.forEach(a => { if (!s.holdings[a.id]) s.holdings[a.id] = { qty: 0, costBasis: 0 }; });
   return s.holdings;
 }
+// 持倉現值：margin 是放大部位要扣回的部分（舊持倉沒有），最低 0。和後端 holdingValue_、invest.html 一致。
+const holdingValue = (h, price) => Math.max(0, (h.qty || 0) * price - (h.margin || 0));
+// 最後一筆報價比「後端抓資料的時間」早 40 分鐘以上，視為休市
+function marketState(updatedAt, cache) {
+  const day = (cache && cache.candles && cache.candles.day) || [];
+  if (!day.length) return null;
+  const last = day[day.length - 1].t;
+  return { last, closed: (updatedAt || Date.now()) - last > 40 * 60 * 1000 };
+}
+const fmtQuoteTime = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function totalAssetValue(s, prices) {
-  let v = 0; ASSETS.forEach(a => { const h = s.holdings && s.holdings[a.id]; if (h) v += (h.qty||0) * (prices[a.id]||0); });
+  let v = 0; ASSETS.forEach(a => { const h = s.holdings && s.holdings[a.id]; if (h) v += holdingValue(h, prices[a.id]||0); });
   return v;
 }
 
@@ -802,8 +812,8 @@ function App(){
     const asset=assetById_(fAssetId);
     try{
       const res=await investCall('investBuy',{className:active?.name||"",studentId:tradeId,studentName:trader.name,assetId:fAssetId,points:pts});
-      const qty=pts/res.price;
-      setStudents(prev=>prev.map(s=>s.id===tradeId?{...logS(s,`買入${asset.name} ${qty.toFixed(4)}（投入${np(pts)}分）`,-pts),points:res.points,holdings:res.holdings}:s));
+      const qty=res.qty||pts/res.price;
+      setStudents(prev=>prev.map(s=>s.id===tradeId?{...logS(s,`買入${asset.name} ${qty.toFixed(4)}（投入${np(pts)}分，price=${res.price.toFixed(2)}）`,-pts),points:res.points,holdings:res.holdings}:s));
       pushToast(`${trader.name}　投入 ${np(pts)} 分買入${asset.name}`,null);setFInvest("");bumpKioskCooldown();
     }catch(err){pushToast(err.message,"down");}
   }
@@ -815,7 +825,7 @@ function App(){
     try{
       const res=await investCall('investSell',{className:active?.name||"",studentId:tradeId,studentName:trader.name,assetId:fAssetId,frac});
       setStudents(prev=>prev.map(s=>s.id===tradeId?{...logS(s,`賣出${asset.name}（損益${res.realized>=0?"+":""}${np(res.realized)}）`,r1(res.points-s.points)),points:res.points,holdings:res.holdings}:s));
-      pushToast(`${trader.name}　賣出${asset.name}　損益 ${res.realized>=0?"+":""}${np(res.realized)}`,res.realized>=0?"up":"down");bumpKioskCooldown();
+      pushToast(`${trader.name}　賣出${asset.name}　損益 ${res.realized>=0?"+":""}${np(res.realized)}`,res.realized>=0?"gain":"loss");bumpKioskCooldown();
     }catch(err){pushToast(err.message,"down");}
   }
 
@@ -939,7 +949,7 @@ function App(){
         e("button",{className:"btn dg",onClick:()=>setModal({kind:"delc",id:cur.id})},"移除學生")),
       e("div",{className:"kv"},e("span",null,"目前分數"),e("span",{className:"v"},np(cur.points))),
       (()=>{normalizeHoldings(cur);return ASSETS.map(a=>{const h=cur.holdings[a.id];if(!(h.qty>0)) return null;
-        return e("div",{className:"kv",key:a.id},e("span",null,"持有",a.icon,a.name),e("span",{className:"v"},h.qty.toFixed(4),"（現值 ",np(h.qty*prices[a.id])," 分）"));
+        return e("div",{className:"kv",key:a.id},e("span",null,"持有",a.icon,a.name),e("span",{className:"v"},h.qty.toFixed(4),"（現值 ",np(holdingValue(h,prices[a.id]))," 分）"));
       }).filter(Boolean);})(),
       e("div",{className:"kv"},e("span",null,"投資總市值"),e("span",{className:"v"},np(totalAssetValue(cur,prices))," 分")),
       e("div",{className:"kv"},e("span",null,"借款應還"),e("span",{className:"v",style:{color:"var(--red)"}},np(totalOwed(cur,rate))," 分")),
@@ -1106,7 +1116,7 @@ function CandleChart({series}){
   return e("svg",{viewBox:`0 0 ${W} ${H+VH+6}`,width:"100%",height:H+VH+6,style:{display:"block"},preserveAspectRatio:"none"},
     [0,1,2,3,4].map(g=>e("line",{key:"g"+g,x1:0,x2:W,y1:padTop+chartH*g/4,y2:padTop+chartH*g/4,stroke:"rgba(0,0,0,.06)"})),
     series.map((c,i)=>{
-      const cx=padX+slotW*(i+0.5),up=c.close>=c.open,col=up?"#0E9F6E":"#E05555";
+      const cx=padX+slotW*(i+0.5),up=c.close>=c.open,col=up?"#E05555":"#0E9F6E";
       const bT=y(Math.max(c.open,c.close)),bB=y(Math.min(c.open,c.close));
       return e("g",{key:i},
         e("line",{x1:cx,x2:cx,y1:y(c.high),y2:y(c.low),stroke:col,strokeWidth:1.2}),
@@ -1116,7 +1126,7 @@ function CandleChart({series}){
     e("polyline",{points:mkPoly(ma20),fill:"none",stroke:"#DB9B2E",strokeWidth:1.6}),
     hasVolume&&series.map((c,i)=>{
       const cx=padX+slotW*(i+0.5),up=c.close>=c.open,h=VH*0.85*((c.volume||0)/maxV);
-      return e("rect",{key:"v"+i,x:cx-bodyW/2,y:volY0+(VH*0.9-h),width:bodyW,height:h,fill:up?"rgba(14,159,110,.5)":"rgba(224,85,85,.5)"});
+      return e("rect",{key:"v"+i,x:cx-bodyW/2,y:volY0+(VH*0.9-h),width:bodyW,height:h,fill:up?"rgba(224,85,85,.5)":"rgba(14,159,110,.5)"});
     }));
 }
 
@@ -1132,6 +1142,7 @@ function Market({students,trader,tradeId,setTradeId,buy,sell,fInvest,setFInvest,
   const chgPct=first?((price-first)/first)*100:0,up=chgPct>=0;
   const h=trader&&trader.holdings&&trader.holdings[fAssetId];
   const isStale=!assetCache||assetCache.stale;
+  const state=marketState(marketData&&marketData.updatedAt,assetCache);
   return e("div",{style:{marginTop:18}},
     e("div",{className:"assetTabsRow",style:{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}},
       ASSETS.map(a=>{
@@ -1143,11 +1154,11 @@ function Market({students,trader,tradeId,setTradeId,buy,sell,fInvest,setFInvest,
           style:{border:`1px solid ${a.id===fAssetId?"var(--indigo)":"var(--line)"}`,background:a.id===fAssetId?"var(--indigo-s)":"#fff",borderRadius:12,padding:"8px 14px",cursor:"pointer",fontFamily:"var(--cjk)",minWidth:120,textAlign:"left"}},
           e("div",{style:{fontWeight:700,fontSize:13}},a.icon," ",a.name),
           e("div",{style:{fontFamily:"var(--mono)",fontWeight:800,fontSize:15}},p?money(p,a.id==="index"?0:2):"—"),
-          e("div",{style:{fontFamily:"var(--mono)",fontSize:11,fontWeight:700,color:u?"var(--green)":"var(--red)"}},p1?(u?"▲":"▼")+" "+money(Math.abs(c),2)+"%":""));
+          e("div",{style:{fontFamily:"var(--mono)",fontSize:11,fontWeight:700,color:u?"var(--red)":"var(--green)"}},p1?(u?"▲":"▼")+" "+money(Math.abs(c),2)+"%":""));
       })),
     e("div",{className:"panel"},
       e("div",{className:"mkt-head"},
-        e("div",null,e("div",{className:"note",style:{marginBottom:2}},asset.icon," ",asset.name," · ",assetCache?assetCache.source:"載入中",isStale&&assetCache?"（資料較舊，稍候自動更新）":""),e("div",{className:"price"},price?money(price,fAssetId==="index"?0:2):"—")),
+        e("div",null,e("div",{className:"note",style:{marginBottom:2}},asset.icon," ",asset.name," · ",!assetCache?"載入中":isStale?"行情暫停更新":state?(state.closed?"休市中":"交易中")+"・最新報價 "+fmtQuoteTime(state.last):""),e("div",{className:"price"},price?money(price,fAssetId==="index"?0:2):"—")),
         series.length>0&&e("div",{className:`chg ${up?"up":"down"}`},up?"▲":"▼"," ",money(Math.abs(chgPct),2),"%")),
       e("div",{style:{display:"flex",gap:6,margin:"8px 0 4px"}},TIMEFRAMES.map(t=>e("button",{key:t.key,onClick:()=>setFTf(t.key),
         style:{border:`1px solid ${t.key===fTf?"var(--ink)":"var(--line)"}`,background:t.key===fTf?"var(--ink)":"#fff",color:t.key===fTf?"#fff":"var(--soft)",borderRadius:8,padding:"5px 12px",fontSize:12,fontWeight:700,cursor:"pointer"}},t.label))),
@@ -1160,12 +1171,13 @@ function Market({students,trader,tradeId,setTradeId,buy,sell,fInvest,setFInvest,
       e("select",{className:"inp",value:tradeId||"",onChange:ev=>setTradeId(ev.target.value||null)},
         e("option",{value:""},"請選擇…"),students.map(s=>e("option",{key:s.id,value:s.id},s.name)))),
     !trader?e("div",{className:"note"},"請先選擇要操作的學生。"):
-    (()=>{const qty=(h&&h.qty)||0,costBasis=(h&&h.costBasis)||0,value=qty*price,pl=value-costBasis,plUp=pl>=0;
+    (()=>{const qty=(h&&h.qty)||0,costBasis=(h&&h.costBasis)||0,value=h?holdingValue(h,price):0,pl=value-costBasis,plUp=pl>=0;
+      const lev=(marketData&&marketData.leverage)||1;
       return e("div",{className:"trade"},
         e("div",{className:"tcard"},e("h4",null,"買入 "+asset.name),
           e("div",{className:"kv"},e("span",null,"可用分數"),e("span",{className:"v"},np(trader.points))),
           e("div",{className:"field",style:{marginTop:8}},e("label",null,"投入分數"),e("input",{className:"inp mono",inputMode:"numeric",value:fInvest,onChange:ev=>setFInvest(ev.target.value)})),
-          Number(fInvest)>0&&e("div",{className:"note",style:{marginTop:6}},"可買入約 ",(Number(fInvest)/price).toFixed(4)," ",asset.name),
+          lev>1&&e("div",{className:"note",style:{marginTop:6}},"放大 ",lev," 倍：漲跌都乘以 ",lev,"，最多賠光投入的分數。"),
           e("button",{className:"btn in",style:{width:"100%",marginTop:10},onClick:buy},"買入"+asset.name)),
         e("div",{className:"tcard"},e("h4",null,"持倉"),
           e("div",{className:"kv"},e("span",null,"持有"),e("span",{className:"v"},qty.toFixed(4)," ",asset.name)),
@@ -1246,7 +1258,7 @@ function Settings({settings,setS,open,exportData,loadDemo,active,lastSaved,dbUrl
         e("div",{className:"field"},e("label",null,"每日利率（%）"),e("input",{className:"inp mono",value:settings.loanRate*100,onChange:ev=>setS({loanRate:Number(ev.target.value)/100})})))),
     e("div",{className:"panel"},
       e("div",{style:{fontWeight:700,marginBottom:6}},"投資市場"),
-      e("div",{className:"note"},"乙太幣、黃金、大盤指數（台灣加權指數）三個標的，接的是真實市場行情（乙太幣來自 CoinGecko，黃金、大盤指數來自 Yahoo Finance），每 15 分鐘由後端自動更新一次，所以這裡沒有可調整的欄位。"),
+      e("div",{className:"note"},"乙太幣、黃金、大盤指數（台灣加權指數）三個標的，接的是真實市場行情（乙太幣來自 CoinGecko，黃金、大盤指數來自 Yahoo Finance），每 15 分鐘由後端自動更新一次。買進的漲跌放大倍數預設 5 倍，要改請到 Apps Script「指令碼屬性」設定 CE_LEVERAGE（1～10）。"),
       e("div",{className:"note",style:{marginTop:6}},"真實行情需要老師在 Apps Script 執行一次 ",e("code",null,"setupMarketTrigger_()")," 設定定期更新，詳情看 Code.gs 開頭的說明。"),
       e("div",{className:"note",style:{marginTop:6}},"想讓學生自己買賣，可以把 ",e("code",null,"invest.html")," 這個網址給學生，他們選自己的名字後就能獨立操作，不用透過這個管理畫面。")),
     e("div",{className:"panel"},

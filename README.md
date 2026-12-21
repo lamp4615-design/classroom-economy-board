@@ -44,6 +44,10 @@ classroom-economy-board/
 
 行情由後端 Apps Script 定期抓取並快取（每 15 分鐘更新一次），買賣結算也在後端完成。
 
+- **放大倍數**：新買進的部位漲跌放大 5 倍，最多賠光投入的分數。要調整就在 Apps Script 指令碼屬性加 `CE_LEVERAGE`（1～10，1 等於不放大）；改了只影響之後的買進。
+- **持倉現值**算法是 `max(0, qty × 價格 − margin)`，後端、`invest.html`、`scoreboard.html` 三邊要一致。
+- **排行榜**：學生頁顯示班級前 5 名的姓名與報酬率，加上自己的名次。
+
 ## 改程式時要一起改的地方
 
 - **判讀規則**（誰是「需關心／留意」）：`local/teacher.html` 的 `judge()` 和 `local/Code.gs` 的 `judgeStudent_`／`classContext_` 要一致，每週摘要信與每日狀態紀錄用的是後端那份。

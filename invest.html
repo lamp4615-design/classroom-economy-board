@@ -6,7 +6,6 @@
 <title>投資市場 · 班級經濟</title>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 <style>
 :root{--paper:#F6F3EC;--panel:#FFFFFF;--ink:#1B2A32;--soft:#5D6E76;--line:#E6E0D3;
 --green:#0E9F6E;--green-s:#E1F4EC;--red:#E05555;--red-s:#FBE7E7;
@@ -47,13 +46,15 @@ body{font-family:var(--cjk);color:var(--ink);background:var(--paper);-webkit-fon
 .assetTab .nm{font-weight:700;font-size:13px;}
 .assetTab .pr{font-family:var(--mono);font-weight:800;font-size:16px;}
 .assetTab .chg{font-family:var(--mono);font-size:11px;font-weight:700;}
-.assetTab .chg.up{color:var(--green);}
-.assetTab .chg.down{color:var(--red);}
+.assetTab .chg.up{color:var(--red);}
+.assetTab .chg.down{color:var(--green);}
+.assetTab .chg.flat{color:var(--soft);}
 .mkt-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:6px;}
 .mkt-head .price{font-family:var(--mono);font-size:34px;font-weight:800;line-height:1;}
 .mkt-head .chg{font-family:var(--mono);font-weight:700;font-size:14px;padding:3px 8px;border-radius:8px;}
-.mkt-head .chg.up{background:var(--green-s);color:var(--green);}
-.mkt-head .chg.down{background:var(--red-s);color:var(--red);}
+.mkt-head .chg.up{background:var(--red-s);color:var(--red);}
+.mkt-head .chg.down{background:var(--green-s);color:var(--green);}
+.mkt-head .chg.flat{background:var(--paper);color:var(--soft);}
 .tfRow{display:flex;gap:6px;margin:8px 0 4px;}
 .tfBtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;color:var(--soft);}
 .tfBtn.on{background:var(--ink);color:#fff;border-color:var(--ink);}
@@ -70,15 +71,42 @@ body{font-family:var(--cjk);color:var(--ink);background:var(--paper);-webkit-fon
 .kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;}
 .kv .v{font-family:var(--mono);font-weight:700;}
 .pl{font-family:var(--mono);font-weight:800;font-size:18px;}
-.pl.up{color:var(--green);}.pl.down{color:var(--red);}
+.up-t{color:var(--red);}.down-t{color:var(--green);}.flat-t{color:var(--soft);}
+.pl.up{color:var(--red);}.pl.down{color:var(--green);}.pl.flat{color:var(--soft);}
 .sellrow{display:flex;gap:6px;margin-top:8px;}
 .sellrow .btn{flex:1;padding:8px 0;font-size:13px;}
 .holdRow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.holdRow{gap:10px;}.holdRow .v{text-align:right;}
 .holdRow:last-child{border-bottom:0;}
 .toasts{position:fixed;top:14px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:300;pointer-events:none;}
 .toast{background:var(--ink);color:#fff;padding:9px 16px;border-radius:22px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.22);}
-.toast.up{background:var(--green);}.toast.down{background:var(--red);}
+.toast.up{background:var(--red);}.toast.down{background:var(--green);}.toast.err{background:#8E2C2C;}
 .switchRow{text-align:center;margin-top:18px;}
+.topbar .btn{margin-left:auto;padding:7px 12px;font-size:13px;}
+.worth{margin-bottom:14px;}
+.worth .lbl{font-size:12px;font-weight:700;color:var(--soft);}
+.worth .total{font-family:var(--mono);font-size:34px;font-weight:800;line-height:1.2;}
+.worth .total small{font-size:13px;font-family:var(--cjk);color:var(--soft);margin-left:4px;}
+.parts{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;font-size:13px;}
+.parts b{font-family:var(--mono);}
+.status{font-size:12px;font-weight:700;color:var(--soft);margin-top:4px;}
+.status.open{color:var(--indigo);}
+.chgBox{display:flex;flex-direction:column;gap:2px;}
+.chgBox .cap{font-size:11px;color:var(--soft);font-weight:700;}
+.candleInfo{display:flex;flex-wrap:wrap;column-gap:10px;font-size:12px;color:var(--soft);min-height:36px;align-content:center;font-family:var(--mono);}
+.candleInfo b{color:var(--ink);}
+.quickRow{display:flex;gap:6px;margin-top:8px;}
+.quickRow .btn{flex:1;padding:8px 0;font-size:13px;}
+.big{font-family:var(--mono);font-size:24px;font-weight:800;}
+.muted{font-size:11px;color:var(--soft);text-align:right;margin-top:2px;}
+.rankRow{display:flex;gap:10px;padding:7px 8px;border-radius:8px;font-size:13px;}
+.rankRow.me{background:var(--indigo-s);font-weight:700;}
+.rankRow .r{font-family:var(--mono);margin-left:auto;font-weight:700;}
+.mask{position:fixed;inset:0;background:rgba(27,42,50,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:200;}
+.modal{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:340px;}
+.modal h3{margin:0 0 10px;font-size:17px;}
+.modal .row{display:flex;gap:8px;margin-top:14px;}
+.modal .row .btn{flex:1;padding:12px 0;}
 </style>
 </head>
 <body>
@@ -122,8 +150,8 @@ async function investCall(action, payload, tries = 3) {
   }
 }
 </script>
-<script type="text/babel">
-const {useState, useEffect, useRef, useMemo} = React;
+<script>
+const {useState, useEffect, useLayoutEffect, useRef} = React;
 const e = React.createElement;
 
 // ============================================================
@@ -159,52 +187,104 @@ function prevClose(candles, fallback) {
   return day[0].close;
 }
 
+// 最後一筆報價比「後端抓資料的時間」早 40 分鐘以上，視為休市
+function marketState(updatedAt, cache) {
+  const day = (cache && cache.candles && cache.candles.day) || [];
+  if (!day.length) return null;
+  const last = day[day.length - 1].t;
+  return { last, closed: (updatedAt || Date.now()) - last > 40 * 60 * 1000 };
+}
+const pad2 = n => String(n).padStart(2, '0');
+const fmtDate = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
+const fmtClock = t => { const d = new Date(t); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+const fmtTime = t => fmtDate(t) + ' ' + fmtClock(t);
+
+// 持倉現值：margin 是放大部位要扣回的部分（舊持倉沒有），最低 0
+const holdingValue = (h, price) => Math.max(0, (h.qty || 0) * price - (h.margin || 0));
+const pts2 = x => (Math.round(x * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const toneOf = x => Math.abs(x) < 0.005 ? 'flat' : x > 0 ? 'up' : 'down';
+const signed2 = x => Math.abs(x) < 0.005 ? '0.00' : (x > 0 ? '+' : '−') + Math.abs(x).toFixed(2);
+const arrow = x => ({ up: '▲ ', down: '▼ ', flat: '' })[toneOf(x)];
+
 const np = x => { const v = Math.round(x * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); };
 const money = (x, d = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const TIMEFRAMES = [
-  { key: 'day',  label: '日線' },
-  { key: 'week', label: '週線' }
+  { key: 'day',  label: '當天' },
+  { key: 'week', label: '近三個月' }
 ];
 
-// ===== K 線圖（SVG，有真實成交量才畫成交量）=====
-function CandleChart({ series }) {
-  if (!series || series.length < 2) return e("div", { className: "note", style: { textAlign: "center", padding: "20px 0" } }, "行情資料還沒抓回來，稍等一下。");
+// ===== K 線圖（SVG，依實際寬度繪製，點一下可看該時間的價格）=====
+function CandleChart({ series, intraday }) {
+  const boxRef = useRef(null);
+  const [W, setW] = useState(0);
+  const [sel, setSel] = useState(null);
+
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    const measure = () => setW(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  if (!series || series.length < 2) return e("div", { ref: boxRef, className: "note", style: { textAlign: "center", padding: "24px 0" } },
+    intraday ? "今天的資料還不夠畫圖，可以先看「近三個月」。" : "行情資料還沒抓回來，稍等一下。");
+
   const hasVolume = series.some(c => c.volume != null && c.volume > 0);
   const ma5 = movingAverage(series, 5);
   const ma20 = movingAverage(series, 20);
 
-  const W = 760, H = 200, VH = hasVolume ? 56 : 0, padX = 8, padTop = 8, padBottom = 8;
+  const H = 190, VH = hasVolume ? 44 : 0, padL = 2, padR = 52, padTop = 8, padBottom = 8, AXIS = 18;
   const n = series.length;
-  const highs = series.map(c => c.high), lows = series.map(c => c.low);
-  const maxP = Math.max(...highs), minP = Math.min(...lows);
+  const maxP = Math.max(...series.map(c => c.high)), minP = Math.min(...series.map(c => c.low));
   const span = (maxP - minP) || 1;
   const chartH = H - padTop - padBottom;
   const y = v => padTop + chartH * (1 - (v - minP) / span);
-  const slotW = (W - 2 * padX) / n;
-  const bodyW = Math.max(2, slotW * 0.6);
+  const plotW = Math.max(0, W - padL - padR);
+  const slotW = plotW / n;
+  const bodyW = Math.max(1, slotW * 0.6);
+  const cxOf = i => padL + slotW * (i + 0.5);
   const maxV = hasVolume ? (Math.max(...series.map(c => c.volume || 0)) || 1) : 1;
-  const volY0 = H + 6;
+  const digits = maxP >= 10000 ? 0 : 1;
+  const xLabel = c => intraday ? fmtClock(c.t) : fmtDate(c.t);
+  const picked = sel != null && series[sel] ? sel : null;
+  const shown = series[picked != null ? picked : n - 1];
 
-  const mkPoly = arr => arr.map((v, i) => (v == null ? null : `${padX + slotW * (i + 0.5)},${y(v)}`)).filter(Boolean).join(' ');
+  const pick = ev => {
+    const x = ev.clientX - ev.currentTarget.getBoundingClientRect().left;
+    setSel(Math.max(0, Math.min(n - 1, Math.floor((x - padL) / slotW))));
+  };
+  const mkPoly = arr => arr.map((v, i) => (v == null ? null : `${cxOf(i)},${y(v)}`)).filter(Boolean).join(' ');
+  const totalH = H + VH + AXIS;
 
-  return e("svg", { viewBox: `0 0 ${W} ${H + VH + 6}`, width: "100%", height: H + VH + 6, style: { display: "block" }, preserveAspectRatio: "none" },
-    [0, 1, 2, 3, 4].map(g => e("line", { key: "g" + g, x1: 0, x2: W, y1: padTop + chartH * g / 4, y2: padTop + chartH * g / 4, stroke: "rgba(0,0,0,.06)" })),
-    series.map((c, i) => {
-      const cx = padX + slotW * (i + 0.5), up = c.close >= c.open, col = up ? "#0E9F6E" : "#E05555";
-      const bT = y(Math.max(c.open, c.close)), bB = y(Math.min(c.open, c.close));
-      return e("g", { key: i },
-        e("line", { x1: cx, x2: cx, y1: y(c.high), y2: y(c.low), stroke: col, strokeWidth: 1.2 }),
-        e("rect", { x: cx - bodyW / 2, y: bT, width: bodyW, height: Math.max(1, bB - bT), fill: col }));
-    }),
-    e("polyline", { points: mkPoly(ma5), fill: "none", stroke: "#5B6EE1", strokeWidth: 1.6 }),
-    e("polyline", { points: mkPoly(ma20), fill: "none", stroke: "#DB9B2E", strokeWidth: 1.6 }),
-    hasVolume && series.map((c, i) => {
-      const cx = padX + slotW * (i + 0.5), up = c.close >= c.open;
-      const h = VH * 0.85 * ((c.volume || 0) / maxV);
-      return e("rect", { key: "v" + i, x: cx - bodyW / 2, y: volY0 + (VH * 0.9 - h), width: bodyW, height: h, fill: up ? "rgba(14,159,110,.5)" : "rgba(224,85,85,.5)" });
-    })
-  );
+  return e("div", { ref: boxRef },
+    e("div", { className: "candleInfo" },
+      e("b", null, intraday ? fmtTime(shown.t) : fmtDate(shown.t)),
+      [['開', shown.open], ['高', shown.high], ['低', shown.low], ['收', shown.close]].map(([k, v]) => e("span", { key: k }, k, " ", money(v, digits)))),
+    W > 0 && e("svg", { width: W, height: totalH, style: { display: "block", touchAction: "pan-y", cursor: "crosshair" },
+      onPointerDown: pick, onPointerMove: pick,
+      onPointerLeave: ev => { if (ev.pointerType === 'mouse') setSel(null); } },
+      [maxP, (maxP + minP) / 2, minP].map((v, i) => e("g", { key: "g" + i },
+        e("line", { x1: padL, x2: padL + plotW, y1: y(v), y2: y(v), stroke: "rgba(0,0,0,.08)" }),
+        e("text", { x: W - 2, y: y(v) + 4, textAnchor: "end", fontSize: 11, fill: "#5D6E76" }, money(v, digits)))),
+      series.map((c, i) => {
+        const cx = cxOf(i), col = c.close >= c.open ? "#E05555" : "#0E9F6E";
+        const bT = y(Math.max(c.open, c.close)), bB = y(Math.min(c.open, c.close));
+        return e("g", { key: i },
+          e("line", { x1: cx, x2: cx, y1: y(c.high), y2: y(c.low), stroke: col, strokeWidth: 1 }),
+          e("rect", { x: cx - bodyW / 2, y: bT, width: bodyW, height: Math.max(1, bB - bT), fill: col }));
+      }),
+      e("polyline", { points: mkPoly(ma5), fill: "none", stroke: "#5B6EE1", strokeWidth: 1.4 }),
+      e("polyline", { points: mkPoly(ma20), fill: "none", stroke: "#DB9B2E", strokeWidth: 1.4 }),
+      hasVolume && series.map((c, i) => {
+        const h = VH * 0.85 * ((c.volume || 0) / maxV);
+        return e("rect", { key: "v" + i, x: cxOf(i) - bodyW / 2, y: H + VH - h, width: bodyW, height: h, fill: c.close >= c.open ? "rgba(224,85,85,.45)" : "rgba(14,159,110,.45)" });
+      }),
+      [[0, "start", padL], [Math.floor((n - 1) / 2), "middle", cxOf(Math.floor((n - 1) / 2))], [n - 1, "end", padL + plotW]].map(([i, anchor, x]) =>
+        e("text", { key: anchor, x, y: totalH - 4, textAnchor: anchor, fontSize: 11, fill: "#5D6E76" }, xLabel(series[i]))),
+      picked != null && e("line", { x1: cxOf(picked), x2: cxOf(picked), y1: padTop, y2: H + VH, stroke: "#1B2A32", strokeWidth: 1, strokeDasharray: "3 3" })));
 }
 
 // ===== Toasts =====
@@ -217,6 +297,9 @@ function useToasts() {
   };
   return [toasts, push];
 }
+
+// 後端 investStatus 回傳的內容整理成畫面用的欄位
+const fromStatus = s => ({ points: s.points || 0, holdings: s.holdings, owed: s.owed || 0, trades: s.trades || null, rank: s.rank || null });
 
 // ===== 選班級 / 選自己 =====
 function LoginScreen({ onReady }) {
@@ -239,7 +322,7 @@ function LoginScreen({ onReady }) {
     setJoining(true);
     try {
       const status = await gs('investStatus', { className: cls.name, studentId: s.id, studentName: s.name });
-      onReady({ className: cls.name, studentId: s.id, studentName: s.name, points: status.points || 0, holdings: status.holdings, owed: status.owed || 0 });
+      onReady({ className: cls.name, studentId: s.id, studentName: s.name, ...fromStatus(status) });
     } catch (err) { setErrMsg(err.message); setJoining(false); }
   }
 
@@ -265,9 +348,23 @@ function LoginScreen({ onReady }) {
       e("div", { className: "stepTitle" }, "第二步：你是誰？"),
       e("div", { className: "choiceGrid" },
         cls.students.map(s => e("button", { key: s.id, className: "choiceBtn", disabled: joining, onClick: () => pickStudent(cls, s) }, s.name))),
-      e("div", { className: "mini-note" }, "選了自己的名字後，只會看到你自己的分數與持倉，不會看到同學的。"),
+      e("div", { className: "mini-note" }, "選了自己的名字後，只會看到你自己的分數與持倉；排行榜只顯示前 5 名的姓名和報酬率。"),
       e("div", { style: { marginTop: 14, textAlign: "center" } },
         e("button", { className: "btn gh", disabled: joining, onClick: () => setClassId(null) }, "← 換班級"))));
+}
+
+// ===== 買賣紀錄的一列 =====
+function TradeRow({ t }) {
+  const label = String(t.label || '');
+  const buy = label.indexOf('買入') === 0;
+  const asset = ASSETS.find(a => label.indexOf(a.name) === 2);
+  const price = (label.match(/price=([\d.]+)/) || [])[1];
+  const pl = (label.match(/損益([+-]?[\d.]+)/) || [])[1];
+  return e("div", { className: "holdRow" },
+    e("span", null, fmtTime(t.t), "　", buy ? "買入 " : "賣出 ", asset ? asset.name : "",
+      price && e("span", { className: "note" }, "　@", money(Number(price), 2))),
+    e("span", { className: "v" }, buy ? "投入 " : "拿回 ", pts2(Math.abs(t.delta || 0)), " 分",
+      pl != null && e("span", { className: toneOf(Number(pl)) + "-t" }, "（", signed2(Number(pl)), "）")));
 }
 
 // ===== 交易畫面 =====
@@ -276,108 +373,186 @@ function TradeScreen({ player, setPlayer, onSwitch }) {
   const [tfKey, setTfKey] = useState('day');
   const [fInvest, setFInvest] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(null); // 等待確認的買賣
   const [toasts, pushToast] = useToasts();
   const [marketData, setMarketData] = useState(null);
+  const seqRef = useRef(0); // 每次買賣前後加一，避免較早送出的查詢蓋掉買賣結果
+  const lastLoadRef = useRef(0);
+  const who = { className: player.className, studentId: player.studentId, studentName: player.studentName };
+
+  const loadMarket = () => gs('marketData').then(setMarketData);
+  const loadStatus = () => {
+    const seq = seqRef.current;
+    return gs('investStatus', who).then(st => {
+      if (seq !== seqRef.current) return;
+      setPlayer(p => (p && p.studentId === who.studentId ? { ...p, ...fromStatus(st) } : p));
+    });
+  };
+  const reload = () => { lastLoadRef.current = Date.now(); return Promise.all([loadMarket(), loadStatus()]); };
 
   useEffect(() => {
-    let cancelled = false;
+    lastLoadRef.current = Date.now();
+    loadMarket().catch(() => {});
     // v8.1：行情後端 15 分鐘才真的更新一次，拉長輪詢間隔減少同時連線數
-    const load = () => { if (document.hidden) return; gs('marketData').then(d => { if (!cancelled) setMarketData(d); }).catch(() => {}); };
-    load();
-    const iv = setInterval(load, 180000);
-    return () => { cancelled = true; clearInterval(iv); };
+    const iv = setInterval(() => { if (!document.hidden) reload().catch(() => {}); }, 180000);
+    const onShow = () => { if (!document.hidden && Date.now() - lastLoadRef.current > 15000) reload().catch(() => {}); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onShow); };
   }, []);
 
   const asset = assetById_(assetId);
-  const assetCache = marketData && marketData.assets && marketData.assets[assetId];
-  const price = (assetCache && assetCache.price) || 0;
+  const leverage = (marketData && marketData.leverage) || 1;
+  const cacheOf = id => marketData && marketData.assets && marketData.assets[id];
+  const priceOf = id => (cacheOf(id) && cacheOf(id).price) || 0;
+  const assetCache = cacheOf(assetId);
+  const price = priceOf(assetId);
   const series = (assetCache && assetCache.candles && assetCache.candles[tfKey]) || [];
-  // 日線看今天漲跌（比前一交易日收盤）；週線看整段走勢的漲跌
+  // 當天看今天漲跌（比前一交易日收盤）；近三個月看整段走勢的漲跌
   const first = tfKey === 'day' ? prevClose(assetCache && assetCache.candles, price) : (series.length ? series[0].close : price);
   const chgPct = first ? ((price - first) / first) * 100 : 0;
+  const state = marketState(marketData && marketData.updatedAt, assetCache);
 
   const holdings = player.holdings || {};
-  const h = holdings[assetId] || { qty: 0, costBasis: 0 };
-  const value = h.qty * price;
-  const pl = value - h.costBasis;
+  const holdingOf = id => holdings[id] || { qty: 0, costBasis: 0 };
+  const h = holdingOf(assetId);
+  const value = price ? holdingValue(h, price) : 0;
+  const pl = price ? value - h.costBasis : 0;
+  const plPct = h.costBasis > 0 ? (pl / h.costBasis) * 100 : 0;
 
-  async function buy() {
-    const pts = Number(fInvest);
-    if (!(pts > 0)) return;
-    if (pts > player.points) { pushToast('分數不足', 'down'); return; }
-    setBusy(true);
-    try {
-      const res = await investCall('investBuy', { className: player.className, studentId: player.studentId, studentName: player.studentName, assetId, points: pts });
-      setPlayer(p => ({ ...p, points: res.points, holdings: res.holdings }));
-      pushToast(`買入 ${asset.name}，投入 ${np(pts)} 分`, null);
-      setFInvest('');
-    } catch (err) { pushToast(err.message, 'down'); }
-    setBusy(false);
+  const held = ASSETS.filter(a => holdingOf(a.id).qty > 0);
+  const ready = held.every(a => priceOf(a.id) > 0) && !!marketData;
+  const investValue = held.reduce((sum, a) => sum + holdingValue(holdingOf(a.id), priceOf(a.id)), 0);
+  const investCost = held.reduce((sum, a) => sum + holdingOf(a.id).costBasis, 0);
+  const investPl = investValue - investCost;
+  const owed = player.owed || 0;
+
+  const points = player.points;
+  const invest = Number(fInvest);
+  const quick = [10, 20, 50, Math.floor(points * 100) / 100];
+
+  function askBuy() {
+    if (!(invest > 0)) { pushToast('請輸入要投入的分數', 'err'); return; }
+    if (invest > points) { pushToast('分數不足', 'err'); return; }
+    if (!price) { pushToast('行情還沒抓回來，稍等一下', 'err'); return; }
+    setPending({ kind: 'buy', assetId, pts: invest });
   }
-  async function sell(frac) {
-    if (!(h.qty > 0)) return;
-    setBusy(true);
+  async function confirmTrade() {
+    const job = pending;
+    if (!job) return;
+    const name = assetById_(job.assetId).name;
+    setPending(null); setBusy(true); seqRef.current++;
     try {
-      const res = await investCall('investSell', { className: player.className, studentId: player.studentId, studentName: player.studentName, assetId, frac });
+      const res = job.kind === 'buy'
+        ? await investCall('investBuy', { ...who, assetId: job.assetId, points: job.pts })
+        : await investCall('investSell', { ...who, assetId: job.assetId, frac: job.frac });
       setPlayer(p => ({ ...p, points: res.points, holdings: res.holdings }));
-      pushToast(`賣出 ${asset.name}，損益 ${res.realized >= 0 ? '+' : ''}${np(res.realized)}`, res.realized >= 0 ? 'up' : 'down');
-    } catch (err) { pushToast(err.message, 'down'); }
+      if (job.kind === 'buy') { pushToast(`買入 ${name}，投入 ${pts2(job.pts)} 分`, null); setFInvest(''); }
+      else pushToast(`賣出 ${name}，損益 ${signed2(res.realized)}`, toneOf(res.realized));
+    } catch (err) { pushToast(err.message, 'err'); }
+    seqRef.current++;
     setBusy(false);
+    loadStatus().catch(() => {});
   }
+  const manualReload = () => reload().then(() => pushToast('已更新', null)).catch(() => pushToast('更新失敗，稍後再試', 'err'));
+
+  const kv = (k, v) => e("div", { className: "kv" }, e("span", null, k), e("span", { className: "v" }, v));
+
+  const modal = pending && (() => {
+    const a = assetById_(pending.assetId), p = priceOf(pending.assetId), ph = holdingOf(pending.assetId);
+    const isBuy = pending.kind === 'buy';
+    const back = isBuy ? 0 : holdingValue(ph, p) * pending.frac;
+    const gain = isBuy ? 0 : back - ph.costBasis * pending.frac;
+    return e("div", { className: "mask", onClick: () => setPending(null) },
+      e("div", { className: "modal", onClick: ev => ev.stopPropagation() },
+        e("h3", null, isBuy ? "確定買入 " : "確定賣出 ", a.name, "？"),
+        kv("目前價格", money(p, pending.assetId === 'index' ? 0 : 2)),
+        isBuy ? kv("投入", pts2(pending.pts) + " 分") : kv("賣出比例", pending.frac === 1 ? "全部" : pending.frac * 100 + "%"),
+        isBuy && leverage > 1 && kv("放大倍數", leverage + " 倍"),
+        !isBuy && kv("約拿回", pts2(back) + " 分"),
+        !isBuy && kv("約損益", e("span", { className: toneOf(gain) + "-t" }, signed2(gain), " 分")),
+        isBuy && leverage > 1 && e("div", { className: "note" }, "價格漲 1% 約賺 ", pts2(pending.pts * leverage / 100), " 分；跌 ", pts2(100 / leverage), "% 這筆就賠光。"),
+        e("div", { className: "note" }, "成交價以送出當下系統的價格為準。"),
+        e("div", { className: "row" },
+          e("button", { className: "btn gh", onClick: () => setPending(null) }, "取消"),
+          e("button", { className: "btn pri", onClick: confirmTrade }, "確定"))));
+  })();
+
+  const rank = player.rank;
 
   return e("div", { className: "wrap" },
     e("div", { className: "toasts" }, toasts.map(t => e("div", { key: t.id, className: `toast ${t.tone || ''}` }, t.text))),
+    modal,
     e("div", { className: "topbar" },
       e("div", null, e("div", { className: "who" }, player.studentName), e("div", { className: "cls" }, player.className)),
-      e("div", { className: "pts" }, np(player.points), e("small", null, "分"))),
+      e("button", { className: "btn gh", disabled: busy, onClick: manualReload }, "🔄 更新")),
+    e("div", { className: "panel worth" },
+      e("div", { className: "lbl" }, "我的總身價"),
+      e("div", { className: "total" }, ready ? pts2(points + investValue - owed) : "—", e("small", null, "分")),
+      e("div", { className: "parts" },
+        e("span", null, "可用分數 ", e("b", null, pts2(points))),
+        e("span", null, "投資 ", e("b", null, ready ? pts2(investValue) : "—"),
+          ready && investCost > 0 && e("span", { className: toneOf(investPl) + "-t" }, "（", signed2(investPl), "，", signed2(investPl / investCost * 100), "%）")),
+        owed > 0 && e("span", null, "借款 ", e("b", null, "−" + pts2(owed))))),
     e("div", { className: "assetTabs" }, ASSETS.map(a => {
-      const ac = marketData && marketData.assets && marketData.assets[a.id];
-      const p = (ac && ac.price) || 0;
-      const p1 = prevClose(ac && ac.candles, p);
-      const chg = p1 ? ((p - p1) / p1) * 100 : 0, up = chg >= 0;
+      const p = priceOf(a.id);
+      const p1 = prevClose(cacheOf(a.id) && cacheOf(a.id).candles, p);
+      const chg = p1 ? ((p - p1) / p1) * 100 : 0;
       return e("button", { key: a.id, className: `assetTab ${a.id === assetId ? 'on' : ''}`, onClick: () => setAssetId(a.id) },
         e("div", { className: "nm" }, a.icon, " ", a.name),
         e("div", { className: "pr" }, p ? money(p, a.id === 'index' ? 0 : 2) : "—"),
-        e("div", { className: `chg ${up ? 'up' : 'down'}` }, p1 ? (up ? '▲' : '▼') + ' ' + money(Math.abs(chg), 2) + '%' : ""));
+        e("div", { className: `chg ${toneOf(chg)}` }, p1 ? arrow(chg) + money(Math.abs(chg), 2) + '%' : ""));
     })),
     e("div", { className: "panel" },
       e("div", { className: "mkt-head" },
-        e("div", null, e("div", { className: "note" }, asset.icon, " ", asset.name, " · ", assetCache ? assetCache.source : "載入中", assetCache && assetCache.stale ? "（資料較舊，稍候自動更新）" : ""), e("div", { className: "price" }, price ? money(price, assetId === 'index' ? 0 : 2) : "—")),
-        series.length > 0 && e("div", { className: `chg ${chgPct >= 0 ? 'up' : 'down'}` }, (chgPct >= 0 ? '▲' : '▼') + ' ' + money(Math.abs(chgPct), 2) + '%')),
+        e("div", null,
+          e("div", { className: "note" }, asset.icon, " ", asset.name),
+          e("div", { className: "price" }, price ? money(price, assetId === 'index' ? 0 : 2) : "—")),
+        series.length > 0 && e("div", { className: "chgBox" },
+          e("div", { className: "cap" }, tfKey === 'day' ? "今天" : "近三個月"),
+          e("div", { className: `chg ${toneOf(chgPct)}` }, arrow(chgPct) + money(Math.abs(chgPct), 2) + '%'))),
+      assetCache && assetCache.stale
+        ? e("div", { className: "status" }, "行情暫停更新，稍後自動恢復")
+        : state && e("div", { className: `status ${state.closed ? '' : 'open'}` }, state.closed ? "休市中（價格暫時不會變）" : "● 交易中", "・最新報價 ", fmtTime(state.last)),
       e("div", { className: "tfRow" }, TIMEFRAMES.map(t => e("button", { key: t.key, className: `tfBtn ${t.key === tfKey ? 'on' : ''}`, onClick: () => setTfKey(t.key) }, t.label))),
-      e(CandleChart, { series }),
+      e(CandleChart, { key: assetId + tfKey, series, intraday: tfKey === 'day' }),
       e("div", { className: "legend" },
         e("span", null, e("span", { className: "dot", style: { background: "#5B6EE1" } }), "MA5"),
-        e("span", null, e("span", { className: "dot", style: { background: "#DB9B2E" } }), "MA20"))),
+        e("span", null, e("span", { className: "dot", style: { background: "#DB9B2E" } }), "MA20"),
+        e("span", null, "紅漲綠跌・點圖可看價格"))),
     e("div", { className: "trade" },
       e("div", { className: "tcard" }, e("h4", null, "買入 " + asset.name),
-        e("div", { className: "kv" }, e("span", null, "可用分數"), e("span", { className: "v" }, np(player.points))),
+        kv("可用分數", pts2(points)),
+        e("div", { className: "quickRow" }, quick.map((q, i) =>
+          e("button", { key: i, className: "btn gh", disabled: busy || !(q > 0) || q > points, onClick: () => setFInvest(String(q)) }, i === 3 ? "全部" : q + " 分"))),
         e("div", { className: "field", style: { marginTop: 8 } }, e("label", null, "投入分數"),
-          e("input", { className: "inp", inputMode: "numeric", value: fInvest, onChange: ev => setFInvest(ev.target.value) })),
-        Number(fInvest) > 0 && e("div", { className: "note" }, "可買入約 ", (Number(fInvest) / price).toFixed(4), " ", asset.name),
-        e("button", { className: "btn gr", style: { width: "100%", marginTop: 10 }, disabled: busy, onClick: buy }, "買入")),
-      e("div", { className: "tcard" }, e("h4", null, "持倉"),
-        e("div", { className: "kv" }, e("span", null, "持有"), e("span", { className: "v" }, h.qty.toFixed(4), " ", asset.name)),
-        e("div", { className: "kv" }, e("span", null, "成本"), e("span", { className: "v" }, np(h.costBasis), " 分")),
-        e("div", { className: "kv" }, e("span", null, "現值"), e("span", { className: "v" }, np(value), " 分")),
-        e("div", { className: "kv" }, e("span", null, "損益"), e("span", { className: `pl ${pl >= 0 ? 'up' : 'down'}` }, (pl >= 0 ? '+' : '') + np(pl))),
-        e("div", { className: "sellrow" },
-          e("button", { className: "btn gh", disabled: busy || h.qty <= 0, onClick: () => sell(0.25) }, "賣 25%"),
-          e("button", { className: "btn gh", disabled: busy || h.qty <= 0, onClick: () => sell(0.5) }, "賣 50%"),
-          e("button", { className: "btn gr", disabled: busy || h.qty <= 0, onClick: () => sell(1) }, "全部賣出")))),
+          e("input", { className: "inp", inputMode: "decimal", value: fInvest, onChange: ev => setFInvest(ev.target.value) })),
+        leverage > 1 && e("div", { className: "note" }, "放大 ", leverage, " 倍：漲跌都乘以 ", leverage, "，最多賠光投入的分數。"),
+        e("button", { className: "btn pri", style: { width: "100%", marginTop: 10 }, disabled: busy, onClick: askBuy }, busy ? "處理中…" : "買入")),
+      e("div", { className: "tcard" }, e("h4", null, asset.name + " 持倉"),
+        e("div", { className: "kv" }, e("span", null, "現值"), e("span", { className: "big" }, price ? pts2(value) : "—", " 分")),
+        kv("投入成本", pts2(h.costBasis) + " 分"),
+        e("div", { className: "kv" }, e("span", null, "損益"), e("span", { className: `pl ${toneOf(pl)}` }, signed2(pl), h.costBasis > 0 && price ? `（${signed2(plPct)}%）` : "")),
+        h.qty > 0 && e("div", { className: "muted" }, "持有單位 ", h.qty.toFixed(4)),
+        e("div", { className: "sellrow" }, [[0.25, "賣 25%"], [0.5, "賣 50%"], [1, "全部賣出"]].map(([frac, label]) =>
+          e("button", { key: frac, className: "btn gh", disabled: busy || !(h.qty > 0) || !price, onClick: () => setPending({ kind: 'sell', assetId, frac }) }, label))))),
     e("div", { className: "panel", style: { marginTop: 14 } },
       e("div", { style: { fontWeight: 700, marginBottom: 8 } }, "我的所有持倉"),
-      (() => {
-        const rows = ASSETS.filter(a => (holdings[a.id] || {}).qty > 0).map(a => {
-          const ah = holdings[a.id];
-          const ac = marketData && marketData.assets && marketData.assets[a.id];
-          const ap = (ac && ac.price) || 0, av = ah.qty * ap, apl = av - ah.costBasis;
-          return e("div", { key: a.id, className: "holdRow" },
-            e("span", null, a.icon, " ", a.name, "　", ah.qty.toFixed(4)),
-            e("span", { className: "v", style: { color: apl >= 0 ? "var(--green)" : "var(--red)" } }, np(av), " 分（", apl >= 0 ? '+' : '', np(apl), "）"));
-        });
-        return rows.length ? rows : e("div", { className: "note" }, "目前沒有任何持倉。");
-      })()),
+      held.length ? held.map(a => {
+        const ah = holdingOf(a.id), ap = priceOf(a.id);
+        const av = ap ? holdingValue(ah, ap) : 0, apl = ap ? av - ah.costBasis : 0;
+        return e("div", { key: a.id, className: "holdRow" },
+          e("span", null, a.icon, " ", a.name),
+          e("span", { className: "v " + toneOf(apl) + "-t" }, ap ? `${pts2(av)} 分（${signed2(apl)}，${signed2(ah.costBasis > 0 ? apl / ah.costBasis * 100 : 0)}%）` : "—"));
+      }) : e("div", { className: "note" }, "目前沒有任何持倉。")),
+    player.trades && e("div", { className: "panel" },
+      e("div", { style: { fontWeight: 700, marginBottom: 8 } }, "交易紀錄"),
+      player.trades.length ? player.trades.map((t, i) => e(TradeRow, { key: t.t + '_' + i, t })) : e("div", { className: "note" }, "還沒有買賣過。")),
+    rank && e("div", { className: "panel" },
+      e("div", { style: { fontWeight: 700, marginBottom: 8 } }, "班級報酬率排行"),
+      rank.top.length ? rank.top.map((r, i) => e("div", { key: i, className: `rankRow ${r.me ? 'me' : ''}` },
+        e("span", null, ['🥇', '🥈', '🥉'][i] || (i + 1) + "."), e("span", null, r.name),
+        e("span", { className: "r " + toneOf(r.ret) + "-t" }, signed2(r.ret), "%"))) : e("div", { className: "note" }, "還沒有人投資。"),
+      rank.mine && e("div", { className: "note" }, "你目前第 ", rank.mine.rank, " 名（共 ", rank.total, " 人），報酬率 ", signed2(rank.mine.ret), "%")),
     e("div", { className: "switchRow" }, e("button", { className: "btn gh", onClick: onSwitch }, "↩️ 換人")));
 }
 
