@@ -6,7 +6,6 @@
 <title>闖關挑戰 · 班級經濟</title>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 <style>
 :root{
   --bg:#122A29; --bg2:#0D211F; --panel:#FBF3DE; --panelDark:#EFE4C4;
@@ -108,7 +107,7 @@ body{
 .numTile.sel{background:var(--teal);color:#fff;border-color:#1E5951;}
 .opBtn{width:48px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:18px;font-weight:800;cursor:pointer;}
 .mazeGrid{display:inline-grid;gap:2px;background:var(--ink);padding:4px;border-radius:10px;margin:0 auto;}
-.mazeCell{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.mazeCell{width:var(--cell,34px);height:var(--cell,34px);display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell,34px)*.5);line-height:1;}
 .arrowPad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px;justify-content:center;margin-top:16px;}
 .arrowBtn{border:0;border-radius:10px;background:var(--teal);color:#fff;font-size:20px;font-weight:800;cursor:pointer;}
 .sudokuGrid{display:grid;grid-template-columns:repeat(4,54px);grid-template-rows:repeat(4,54px);gap:3px;background:var(--ink);padding:4px;border-radius:10px;margin:0 auto 14px;}
@@ -121,11 +120,58 @@ body{
 .stageDots span.on{background:var(--teal);}
 .stageDots span.done{background:var(--gold);}
 .centerCol{display:flex;flex-direction:column;align-items:center;}
+
+/* ---- v2：手機操作、排行榜、狀態提示 ---- */
+button,.cardTile,.sudokuCell,.numTile,.opBtn,.choiceBtn,.optBtn,.arrowBtn,.noteCell{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+.arrowPad{grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,58px);}
+.arrowBtn{font-size:22px;}
+.arrowBtn:active{background:#1E5951;}
+.hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 0 12px;}
+.hud .chip{background:#fff;border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:12.5px;font-weight:700;color:var(--soft);}
+.hud .chip.warn{background:var(--red-soft);border-color:var(--red);color:#7A2E22;}
+.hud .chip b{color:var(--ink);font-family:var(--mono);}
+.banner{border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6;text-align:center;margin:10px 0;}
+.banner.bad{background:var(--red-soft);color:#7A2E22;border:1px solid var(--red);}
+.banner.ok{background:var(--teal-soft);color:#1E5951;border:1px solid var(--teal);}
+.banner.info{background:var(--gold-soft);color:#6B4F12;border:1px solid var(--gold);}
+.spinnerRow{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--gold-soft);font-weight:700;padding:30px 0;}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:var(--gold);animation:sp .8s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg);}}
+.board{background:var(--panel);border-radius:18px;padding:14px 16px;margin-bottom:18px;box-shadow:0 10px 26px rgba(0,0,0,.22);}
+.board h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px;}
+.board h3 .spring{flex:1;}
+.board .mini{font-size:12px;color:var(--soft);font-weight:600;}
+.board .refresh{background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--cjk);}
+.rrow{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;margin-top:4px;font-size:14px;}
+.rrow.me{background:var(--gold-soft);border:1px solid var(--gold);}
+.rrow .no{width:30px;text-align:center;font-family:var(--mono);font-weight:800;color:var(--gold-dark);flex-shrink:0;}
+.rrow .nm{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rrow .lv{font-family:var(--mono);font-size:12px;color:var(--soft);font-weight:700;flex-shrink:0;}
+.rrow .live{font-size:11px;font-weight:800;color:#fff;background:var(--red);border-radius:10px;padding:2px 8px;flex-shrink:0;}
+.dots10{display:flex;gap:2px;flex-shrink:0;}
+.dots10 i{width:8px;height:14px;border-radius:2px;background:var(--line);display:block;}
+.dots10 i.on{background:var(--gold);}
+.livebar{margin-top:10px;font-size:12.5px;color:var(--soft);line-height:1.8;}
+.livebar b{color:var(--ink);}
+.noteGrid{border-collapse:collapse;margin:0 auto 12px;font-size:12.5px;}
+.noteGrid th,.noteGrid td{border:1px solid var(--line);padding:0;text-align:center;}
+.noteGrid th{background:var(--panelDark);padding:4px 6px;font-weight:700;}
+.noteCell{width:40px;height:34px;background:#fff;font-size:15px;font-weight:800;cursor:pointer;}
+.noteCell.x{color:var(--red);background:var(--red-soft);}
+.noteCell.o{color:var(--teal);background:var(--teal-soft);}
+.clueList{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 32px;margin:0 0 12px;font-size:14px;line-height:1.9;}
+.numTile.dim{opacity:.35;}
+.numTile.big{width:auto;min-width:56px;padding:0 10px;font-size:18px;}
+.sudoku6{display:grid;grid-template-columns:repeat(6,var(--sc,46px));grid-auto-rows:var(--sc,46px);gap:0;background:var(--ink);padding:3px;border-radius:10px;margin:0 auto 12px;}
+.sudoku6 .sudokuCell{border-right:1px solid #cfc6a8;border-bottom:1px solid #cfc6a8;font-size:calc(var(--sc,46px)*.45);}
+.sudoku6 .sudokuCell.bR{border-right:3px solid var(--ink);}
+.sudoku6 .sudokuCell.bB{border-bottom:3px solid var(--ink);}
+.foundRing{background:var(--teal-soft)!important;border-color:var(--teal)!important;}
 </style>
 </head>
 <body>
 <div id="root"></div>
-<script type="text/babel">
+<script>
 const {useState, useEffect, useRef, useMemo} = React;
 const e = React.createElement;
 
@@ -137,811 +183,1573 @@ const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw2LVxfHmnlggbhP5qH5
 // 必須和 index.html、Code.gs 的指令碼屬性 CE_API_KEY 完全一致
 const API_KEY = 'lm2v670kQyVh5SjNhot_t6N0xNBU0tSl';
 
+// 網路問題（可以重試）和伺服器明確拒絕（不用重試）要分開處理
 async function gs(action, payload) {
   const body = {action, key: API_KEY};
   if (payload !== undefined) body.payload = payload;
-  const resp = await fetch(SCRIPT_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain'},
-    body: JSON.stringify(body),
-    redirect: 'follow'
-  });
-  const text = await resp.text();
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, 30000);
+  let text;
+  try {
+    const resp = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain'},
+      body: JSON.stringify(body),
+      redirect: 'follow',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    text = await resp.text();
+  } catch (err) {
+    const ne = new Error('網路不穩，連不上伺服器');
+    ne.net = true;
+    throw ne;
+  } finally {
+    clearTimeout(timer);
+  }
   let json;
-  try { json = JSON.parse(text); } catch (err) { throw new Error('伺服器回應格式錯誤'); }
-  if (!json.ok) throw new Error(json.error || 'API 發生錯誤');
+  try { json = JSON.parse(text); } catch (err) { const pe = new Error('伺服器回應格式錯誤'); pe.net = true; throw pe; }
+  if (!json.ok) throw new Error(String(json.error || 'API 發生錯誤').replace(/^Error:\s*/, ''));
   return json.result;
 }
 
-// ===== utils =====
-function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
-function pick(arr){return arr[randInt(0,arr.length-1)];}
+//#LOGIC
+const Logic = {};
+// ============================================================
+// 共用邏輯（不含畫面）：可重現的亂數、關卡表
+// 每一關的題目都由「種子」產生：同一個種子一定得到同一題，
+// 所以可以用程式對每一關大量驗證「一定能過關」。
+// ============================================================
+function hashSeed(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function makeRng(seed) {
+  let a = hashSeed(String(seed));
+  const next = function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const rng = {
+    next,
+    int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
+    pick: arr => arr[Math.floor(next() * arr.length)],
+    shuffle: arr => { const x = arr.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); const t = x[i]; x[i] = x[j]; x[j] = t; } return x; },
+    sub: label => makeRng(String(seed) + '/' + label)
+  };
+  return rng;
+}
 
-// ===== level config =====
+// 每一關的難度參數都集中在這裡（想調整難度只改這一份）。
+// 花費（cost）後端也有一份同樣的表，兩邊要一致。
 const LEVELS = [
-  {id:1, name:'記憶新手村', cost:3,  type:'memory',    badge:'🟢', badgeName:'新手勇者',  desc:'翻牌配對，考驗觀察與記憶力'},
-  {id:2, name:'找碴任務',   cost:5,  type:'spotdiff',  badge:'🔍', badgeName:'火眼金睛',  desc:'比對兩張圖，找出不一樣的地方'},
-  {id:3, name:'推箱迷城',   cost:8,  type:'sokoban',   badge:'📦', badgeName:'搬運高手',  desc:'把箱子推到指定位置'},
-  {id:4, name:'規律密碼',   cost:12, type:'sequence',  badge:'🔢', badgeName:'邏輯之眼',  desc:'找出數列或圖形的規律'},
-  {id:5, name:'24點挑戰',   cost:18, type:'twentyfour',badge:'➗', badgeName:'心算達人',  desc:'用加減乘除湊出 24'},
-  {id:6, name:'成語謎陣',   cost:25, type:'idiom',     badge:'📖', badgeName:'詞彙大師',  desc:'看提示，選出正確的成語'},
-  {id:7, name:'迷宮試煉',   cost:35, type:'maze',      badge:'🧭', badgeName:'探路先鋒',  desc:'在有限步數內走出迷宮'},
-  {id:8, name:'數獨要塞',   cost:48, type:'sudoku',    badge:'🧩', badgeName:'數字工程師', desc:'完成 4x4 小數獨'},
-  {id:9, name:'推理密室',   cost:65, type:'logic',     badge:'🕵️', badgeName:'名偵探',    desc:'根據線索推理出正確答案'},
-  {id:10,name:'王者試煉',   cost:90, type:'boss',      badge:'👑', badgeName:'班級傳說',  desc:'三階段連續挑戰，全部過關才算破關'}
+  {id:1,  name:'記憶新手村', cost:3,  type:'memory',     badge:'🟢', badgeName:'新手勇者',  desc:'翻牌配對：記住每張牌的位置',            cfg:{pairs:4, maxMoves:9}},
+  {id:2,  name:'找碴任務',   cost:5,  type:'spotdiff',   badge:'🔍', badgeName:'火眼金睛',  desc:'比對兩張圖，找出不一樣的地方',          cfg:{cols:4, rows:4, diffs:3, maxMistakes:4}},
+  {id:3,  name:'推箱迷城',   cost:8,  type:'sokoban',    badge:'📦', badgeName:'搬運高手',  desc:'把箱子推到目標；卡住了可以重來',        cfg:{attempts:3, stepFactor:2}},
+  {id:4,  name:'規律密碼',   cost:12, type:'sequence',   badge:'🔢', badgeName:'邏輯之眼',  desc:'找出數列與圖形的規律，4 題對 3 題',      cfg:{rounds:4, need:3}},
+  {id:5,  name:'24點挑戰',   cost:18, type:'twentyfour', badge:'➗', badgeName:'心算達人',  desc:'用加減乘除湊出 24',                      cfg:{tries:5}},
+  {id:6,  name:'成語謎陣',   cost:25, type:'idiom',      badge:'📖', badgeName:'詞彙大師',  desc:'看解釋選成語，5 題對 4 題',              cfg:{rounds:5, need:4}},
+  {id:7,  name:'迷宮試煉',   cost:35, type:'maze',       badge:'🧭', badgeName:'探路先鋒',  desc:'在步數內走出大迷宮',                    cfg:{cw:5, ch:5, slack:1.5}},
+  {id:8,  name:'數獨要塞',   cost:48, type:'sudoku',     badge:'🧩', badgeName:'數字工程師', desc:'完成 6x6 數獨（只有一種答案）',          cfg:{blanks:18, checks:5}},
+  {id:9,  name:'推理密室',   cost:65, type:'logic',      badge:'🕵️', badgeName:'名偵探',    desc:'根據線索推理，3 題對 2 題',              cfg:{rounds:3, need:2, sizes:[5, 5, 6]}},
+  {id:10, name:'王者試煉',   cost:90, type:'boss',       badge:'👑', badgeName:'班級傳說',  desc:'記憶、24 點、大迷宮連闖三關，中途失敗就全部重來', cfg:{pairs:6, maxMoves:13, tries:3, cw:6, ch:6, slack:1.3}}
 ];
 
+// 失敗原因（代碼會送到後端記錄，教師後台顯示成文字）
+const REASONS = {
+  giveup:   '中途放棄',
+  moves:    '步數用完',
+  mistakes: '失誤太多',
+  wrong:    '答錯太多',
+  attempts: '次數用完',
+  stuck:    '卡死沒救',
+  unknown:  '未過關'
+};
+//#END
+
 // ============================================================
-// 拼圖元件們
+// 共用的 React 小工具
 // ============================================================
 
-function useGuardedResult(onWin, onLose){
+// 遊戲狀態放在 ref 裡、改完再重畫：避免計時器（翻牌、延遲判定）讀到舊的 state。
+function useGame(factory) {
+  const ref = useRef(null);
+  if (ref.current === null) ref.current = factory();
+  const [, setTick] = useState(0);
+  const timers = useRef([]);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; timers.current.forEach(clearTimeout); }, []);
+  const update = () => { if (alive.current) setTick(t => t + 1); };
+  const later = (fn, ms) => { timers.current.push(setTimeout(() => { if (alive.current) fn(); }, ms)); };
+  return [ref.current, update, later];
+}
+
+// 只回報一次結果（連點不會重複送出）
+function useGuardedResult(onWin, onLose, getStats) {
   const done = useRef(false);
-  const win = () => { if(done.current) return; done.current = true; onWin(); };
-  const lose = () => { if(done.current) return; done.current = true; onLose(); };
-  return [win, lose];
+  const stats = () => (getStats ? getStats() : {});
+  const win = () => { if (done.current) return; done.current = true; onWin(stats()); };
+  const lose = (reason) => { if (done.current) return; done.current = true; onLose(reason || 'unknown', stats()); };
+  return [win, lose, done];
 }
 
-function GiveUp({onLose}){
-  return e("div",{className:"giveUpRow"},
-    e("button",{className:"btn gh",onClick:onLose},"放棄挑戰"));
+function GiveUp({onGiveUp, disabled}) {
+  const [arm, setArm] = useState(false);
+  useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(false), 3500); return () => clearTimeout(t); }, [arm]);
+  return e("div", {className: "giveUpRow"},
+    e("button", {className: "btn gh", disabled, onClick: () => { if (arm) onGiveUp(); else setArm(true); }},
+      arm ? "再按一次，確定放棄（分數不退）" : "放棄挑戰"));
 }
 
-// ---- 1. 記憶配對 ----
+function Hud({items}) {
+  return e("div", {className: "hud"}, items.map((it, i) =>
+    e("span", {key: i, className: "chip" + (it.warn ? " warn" : "")}, it.label, " ", e("b", null, it.value))));
+}
+
+// 依畫面寬度決定格子大小（手機上大迷宮不會擠出畫面）
+function fitCell(cols, max, pad) {
+  const w = Math.min(typeof window !== 'undefined' ? window.innerWidth : 400, 760);
+  return Math.max(16, Math.min(max, Math.floor((w - (pad || 92)) / cols)));
+}
+
+// 用鍵盤方向鍵（電腦）操作
+function useArrowKeys(handler, enabled) {
+  const h = useRef(handler);
+  h.current = handler;
+  useEffect(() => {
+    if (enabled === false) return;
+    const on = ev => {
+      const m = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]}[ev.key];
+      if (m) { ev.preventDefault(); h.current(m[0], m[1]); }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [enabled]);
+}
+
+function ArrowPad({onMove, disabled}) {
+  const b = (txt, dr, dc) => e("button", {className: "arrowBtn", disabled, onClick: () => onMove(dr, dc), "aria-label": txt}, txt);
+  return e("div", {className: "arrowPad"},
+    e("div", null), b("↑", -1, 0), e("div", null),
+    b("←", 0, -1), b("↓", 1, 0), b("→", 0, 1));
+}
+
+const LOGIC_REGISTRY_NOTE = '每一關的 make(rng, cfg) 回傳題目；元件只負責顯示與操作';
+
+// ============================================================
+// 第 1 關 記憶新手村（翻牌配對）
+// ============================================================
+//#LOGIC
 const EMOJI_POOL = ['🐶','🐱','🐰','🐻','🦊','🐼','🐸','🐷','🦁','🐵','🐔','🦄','🐙','🦋','🐝','🐢'];
-function MemoryGame({onWin,onLose,pairCount=6,maxMoves=16}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [cards,setCards] = useState(()=>{
-    const chosen = shuffle(EMOJI_POOL).slice(0,pairCount);
-    return shuffle([...chosen,...chosen]).map((emoji,i)=>({id:i,emoji,flipped:false,matched:false}));
-  });
-  const [flippedIdx,setFlippedIdx] = useState([]);
-  const [moves,setMoves] = useState(0);
-  const busyRef = useRef(false);
+Logic.memory = {
+  make(rng, cfg) {
+    const chosen = rng.shuffle(EMOJI_POOL).slice(0, cfg.pairs);
+    return {type: 'memory', cards: rng.shuffle(chosen.concat(chosen)), pairs: cfg.pairs, maxMoves: cfg.maxMoves};
+  },
+  newState(p) { return {open: [], matched: p.cards.map(() => false), moves: 0, locked: false, isMatch: false}; },
+  // 翻一張牌；回傳 false 代表這次點擊無效（已配對／已翻開／動畫中）
+  pick(p, st, i) {
+    if (st.locked || st.matched[i] || st.open.indexOf(i) >= 0) return false;
+    st.open.push(i);
+    if (st.open.length === 2) {
+      st.moves++; st.locked = true;
+      st.isMatch = p.cards[st.open[0]] === p.cards[st.open[1]];
+    }
+    return true;
+  },
+  // 兩張都翻開、停留一下之後呼叫：回傳 'win' | 'lose' | 'go'
+  settle(p, st) {
+    if (st.isMatch) { st.matched[st.open[0]] = true; st.matched[st.open[1]] = true; }
+    st.open = []; st.locked = false; st.isMatch = false;
+    if (st.matched.every(Boolean)) return 'win';
+    if (st.moves >= p.maxMoves) return 'lose';
+    return 'go';
+  }
+};
+//#END
 
-  function flip(i){
-    if(busyRef.current || cards[i].flipped || cards[i].matched) return;
-    const next = cards.map((c,idx)=> idx===i ? {...c,flipped:true} : c);
-    setCards(next);
-    const nf = [...flippedIdx, i];
-    if(nf.length < 2){ setFlippedIdx(nf); return; }
-    busyRef.current = true;
-    const newMoves = moves+1;
-    setMoves(newMoves);
-    const [a,b] = nf;
-    if(next[a].emoji === next[b].emoji){
-      setTimeout(()=>{
-        setCards(cur=>{
-          const upd = cur.map((c,idx)=> (idx===a||idx===b) ? {...c,matched:true} : c);
-          if(upd.every(c=>c.matched)) setTimeout(win,350);
-          return upd;
-        });
-        setFlippedIdx([]); busyRef.current=false;
-      },500);
-    } else {
-      setTimeout(()=>{
-        setCards(cur=>cur.map((c,idx)=> (idx===a||idx===b) ? {...c,flipped:false} : c));
-        setFlippedIdx([]); busyRef.current=false;
-        if(newMoves >= maxMoves) setTimeout(lose,300);
-      },700);
+function MemoryGame({puzzle, onWin, onLose, compact}) {
+  const [S, update, later] = useGame(() => Logic.memory.newState(puzzle));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({moves: S.moves}));
+  const P = puzzle;
+
+  function flip(i) {
+    if (!Logic.memory.pick(P, S, i)) return;
+    update();
+    if (S.open.length === 2) {
+      later(() => {
+        const r = Logic.memory.settle(P, S);
+        update();
+        if (r === 'win') later(win, 350);
+        else if (r === 'lose') later(() => lose('moves'), 350);
+      }, S.isMatch ? 450 : 800);
     }
   }
-
-  const cols = pairCount<=4 ? 4 : 4;
-  return e("div",null,
-    e("div",{className:"pTitle"},"翻牌配對"),
-    e("div",{className:"pDesc"},"翻兩張牌，找出所有配對。可翻牌次數：",maxMoves," 次（已用 ",moves," 次）"),
-    e("div",{className:"grid2",style:{gridTemplateColumns:`repeat(${cols},1fr)`,maxWidth:340,margin:"0 auto"}},
-      cards.map((c,i)=> e("div",{
-        key:c.id,
-        className:`cardTile ${c.matched?"done":""}`,
-        onClick:()=>flip(i)
-      }, (c.flipped||c.matched) ? c.emoji : "❔"))),
-    e(GiveUp,{onLose:lose}));
+  const left = P.maxMoves - S.moves;
+  return e("div", null,
+    !compact && e("div", {className: "pTitle"}, "翻牌配對"),
+    e("div", {className: "pDesc"}, "每次翻兩張，找出所有一樣的圖。翻兩張算「1 次」，次數用完還沒配完就失敗。"),
+    e(Hud, {items: [{label: "剩餘次數", value: left, warn: left <= 2}, {label: "已配對", value: S.matched.filter(Boolean).length / 2 + "/" + P.pairs}]}),
+    e("div", {className: "grid2", style: {gridTemplateColumns: "repeat(4,1fr)", maxWidth: 340, margin: "0 auto"}},
+      P.cards.map((c, i) => e("div", {
+        key: i,
+        className: "cardTile" + (S.matched[i] ? " done" : ""),
+        onClick: () => flip(i)
+      }, (S.open.indexOf(i) >= 0 || S.matched[i]) ? c : "❔"))),
+    !compact && e(GiveUp, {onGiveUp: () => lose('giveup')}));
 }
 
-// ---- 2. 找碴 ----
-const FRUIT_ICONS = ['🍎','🍌','🍇','🍉','🍒','🍋','🍓','🥝','🍑','🍍'];
-function SpotDiffGame({onWin,onLose}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [state] = useState(()=>{
-    const original = Array.from({length:16},()=>pick(FRUIT_ICONS));
-    const diffIdx = shuffle(Array.from({length:16},(_,i)=>i)).slice(0,3);
-    const modified = original.map((ic,i)=> diffIdx.includes(i) ? pick(FRUIT_ICONS.filter(x=>x!==ic)) : ic);
-    return {original, diffIdx, modified};
-  });
-  const [found,setFound] = useState([]);
-  const [wrong,setWrong] = useState(0);
-  const [flashWrong,setFlashWrong] = useState(-1);
+// ============================================================
+// 第 2 關 找碴任務
+// ============================================================
+//#LOGIC
+const SPOT_ICONS = ['🍎','🍌','🍇','🍉','🍒','🍋','🍓','🥝','🍑','🍍','🥕','🌽','🍄','🌸'];
+Logic.spotdiff = {
+  make(rng, cfg) {
+    const n = cfg.cols * cfg.rows;
+    const original = [];
+    for (let i = 0; i < n; i++) original.push(rng.pick(SPOT_ICONS));
+    const diffIdx = rng.shuffle(Array.from({length: n}, (_, i) => i)).slice(0, cfg.diffs).sort((a, b) => a - b);
+    const modified = original.map((ic, i) => diffIdx.indexOf(i) >= 0 ? rng.pick(SPOT_ICONS.filter(x => x !== ic)) : ic);
+    return {type: 'spotdiff', cols: cfg.cols, rows: cfg.rows, original, modified, diffIdx, maxMistakes: cfg.maxMistakes};
+  },
+  newState() { return {found: [], mistakes: 0, flash: -1}; },
+  // 回傳 'found' | 'miss' | 'ignore'；之後用 status() 判斷輸贏
+  click(p, st, i) {
+    if (st.found.indexOf(i) >= 0) return 'ignore';
+    if (p.diffIdx.indexOf(i) >= 0) { st.found.push(i); return 'found'; }
+    st.mistakes++; return 'miss';
+  },
+  status(p, st) {
+    if (st.found.length === p.diffIdx.length) return 'win';
+    if (st.mistakes >= p.maxMistakes) return 'lose';
+    return 'go';
+  }
+};
+//#END
 
-  function clickCell(i){
-    if(found.includes(i)) return;
-    if(state.diffIdx.includes(i)){
-      const nf=[...found,i]; setFound(nf);
-      if(nf.length===3) setTimeout(win,300);
-    } else {
-      setFlashWrong(i);
-      setTimeout(()=>setFlashWrong(-1),350);
-      const w=wrong+1; setWrong(w);
-      if(w>=5) setTimeout(lose,300);
-    }
+function SpotDiffGame({puzzle, onWin, onLose}) {
+  const [S, update, later] = useGame(() => Logic.spotdiff.newState());
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({mistakes: S.mistakes}));
+  const P = puzzle;
+  const cell = Math.max(24, Math.min(40, Math.floor((Math.min(window.innerWidth, 760) - 100) / (P.cols * 2))));
+
+  function click(i) {
+    if (S.locked) return;
+    const r = Logic.spotdiff.click(P, S, i);
+    if (r === 'ignore') return;
+    if (r === 'miss') { S.flash = i; later(() => { S.flash = -1; update(); }, 350); }
+    const st = Logic.spotdiff.status(P, S);
+    if (st !== 'go') S.locked = true;
+    update();
+    if (st === 'win') later(win, 400);
+    if (st === 'lose') later(() => lose('mistakes'), 500);
   }
-  function cellStyle(i,isRight){
-    if(isRight && found.includes(i)) return {background:"var(--teal-soft)",borderColor:"var(--teal)"};
-    if(isRight && flashWrong===i) return {background:"var(--red-soft)",borderColor:"var(--red)"};
-    return {};
+  function grid(list, clickable) {
+    return e("div", {className: "grid2", style: {gridTemplateColumns: `repeat(${P.cols},${cell}px)`, gap: 3}},
+      list.map((ic, i) => {
+        const ring = S.found.indexOf(i) >= 0;
+        const bad = clickable && S.flash === i;
+        return e("div", {
+          key: i, className: "cardTile" + (ring ? " foundRing" : ""),
+          style: {width: cell, height: cell, aspectRatio: "auto", fontSize: Math.round(cell * 0.55), cursor: "pointer", background: bad ? "var(--red-soft)" : undefined, borderColor: bad ? "var(--red)" : undefined},
+          onClick: () => click(i)
+        }, ic);
+      }));
   }
-  return e("div",null,
-    e("div",{className:"pTitle"},"找碴任務"),
-    e("div",{className:"pDesc"},"右邊圖有 3 處和左邊不一樣，點右邊圖找出來。錯 5 次就失敗（已錯 ",wrong,"／5）"),
-    e("div",{style:{display:"flex",gap:14,justifyContent:"center",flexWrap:"wrap"}},
-      e("div",null,
-        e("div",{style:{textAlign:"center",fontSize:12,color:"var(--soft)",marginBottom:4}},"原圖"),
-        e("div",{className:"grid2",style:{gridTemplateColumns:"repeat(4,1fr)",width:172}},
-          state.original.map((ic,i)=> e("div",{key:i,className:"cardTile",style:{cursor:"default",fontSize:18}},ic)))),
-      e("div",null,
-        e("div",{style:{textAlign:"center",fontSize:12,color:"var(--soft)",marginBottom:4}},"找不同"),
-        e("div",{className:"grid2",style:{gridTemplateColumns:"repeat(4,1fr)",width:172}},
-          state.modified.map((ic,i)=> e("div",{key:i,className:"cardTile",style:{fontSize:18,...cellStyle(i,true)},onClick:()=>clickCell(i)},ic))))),
-    e(GiveUp,{onLose:lose}));
+  return e("div", null,
+    e("div", {className: "pTitle"}, "找碴任務"),
+    e("div", {className: "pDesc"}, `兩張圖有 ${P.diffIdx.length} 個地方不一樣。點下不一樣的格子（左右圖都可以點）。點錯 ${P.maxMistakes} 次就失敗。`),
+    e(Hud, {items: [{label: "已找到", value: S.found.length + "/" + P.diffIdx.length}, {label: "還能點錯", value: P.maxMistakes - S.mistakes, warn: P.maxMistakes - S.mistakes <= 1}]}),
+    e("div", {style: {display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap"}},
+      e("div", null, e("div", {style: {textAlign: "center", fontSize: 12, color: "var(--soft)", marginBottom: 4}}, "原圖"), grid(P.original, false)),
+      e("div", null, e("div", {style: {textAlign: "center", fontSize: 12, color: "var(--soft)", marginBottom: 4}}, "找不同"), grid(P.modified, true))),
+    e(GiveUp, {onGiveUp: () => lose('giveup')}));
 }
 
-// ---- 3. 推箱子 ----
-// 三個版面都用 BFS 解謎程式驗證過，需要 10~12 步的最短解（比之前 7~10 步的版本更需要轉彎繞路），
-// 不是隨便畫的地圖。
+// ============================================================
+// 第 3 關 推箱迷城（有重來；卡死會提醒）
+// ============================================================
+//#LOGIC
 const SOKOBAN_LAYOUTS = [
-[
-"#######",
-"#....T#",
-"#.###.#",
-"#.....#",
-"#.###.#",
-"#.B...#",
-"#..P..#",
-"#######"
-],
-[
-"########",
-"#.....T#",
-"#.####.#",
-"#......#",
-"#.####.#",
-"#..B...#",
-"#..P...#",
-"########"
-],
-[
-"#########",
-"#T......#",
-"#.#####.#",
-"#.......#",
-"#.#####.#",
-"#..B....#",
-"#..P....#",
-"#########"
-]
+  ["#######","#.....#","#.T#..#","#.....#","#..B..#","#..P..#","#######"],
+  ["########","#T.....#","#.###..#","#...B..#","#...P..#","########"],
+  ["#######","#....T#","#.###.#","#.....#","#.###.#","#.B...#","#..P..#","#######"],
+  ["########","#.....T#","#.####.#","#......#","#.####.#","#..B...#","#..P...#","########"]
 ];
-function parseLayout(layout){
-  const grid = layout.map(r=>r.split(""));
-  let player=null, box=null, target=null;
-  grid.forEach((row,r)=>row.forEach((ch,c)=>{
-    if(ch==='P'){player={r,c};}
-    if(ch==='B'){box={r,c};}
-    if(ch==='T'){target={r,c};}
-  }));
-  return {grid, player, box, target};
-}
-function SokobanGame({onWin,onLose,maxMoves=22}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [init] = useState(()=>parseLayout(pick(SOKOBAN_LAYOUTS)));
-  const [player,setPlayer] = useState(init.player);
-  const [box,setBox] = useState(init.box);
-  const [moves,setMoves] = useState(0);
-  const isWall = (r,c) => init.grid[r][c] === '#';
-
-  function move(dr,dc){
-    const nr=player.r+dr, nc=player.c+dc;
-    if(isWall(nr,nc)) return;
-    let newBox = box;
-    if(box.r===nr && box.c===nc){
-      const br=box.r+dr, bc=box.c+dc;
-      if(isWall(br,bc)) return;
-      newBox = {r:br,c:bc};
-    }
-    setPlayer({r:nr,c:nc});
-    setBox(newBox);
-    const nm = moves+1; setMoves(nm);
-    if(newBox.r===init.target.r && newBox.c===init.target.c){
-      setTimeout(win,300);
-    } else if(nm>=maxMoves){
-      setTimeout(lose,300);
-    }
-  }
-
-  return e("div",null,
-    e("div",{className:"pTitle"},"推箱迷城"),
-    e("div",{className:"pDesc"},"用方向鍵把箱子 📦 推到目標 🎯 上。步數上限 ",maxMoves," （已走 ",moves," 步）"),
-    e("div",{className:"centerCol"},
-      e("div",{className:"mazeGrid",style:{gridTemplateColumns:`repeat(${init.grid[0].length},34px)`}},
-        init.grid.map((row,r)=>row.map((ch,c)=>{
-          let content = "";
-          let bg = "#EFE4C4";
-          if(ch==='#'){ bg="#1C2622"; }
-          else if(init.target.r===r && init.target.c===c && !(box.r===r&&box.c===c)) { content="🎯"; }
-          if(box.r===r && box.c===c){ content = (box.r===init.target.r&&box.c===init.target.c) ? "✅" : "📦"; }
-          if(player.r===r && player.c===c){ content = "🧑"; }
-          return e("div",{key:`${r}-${c}`,className:"mazeCell",style:{background:bg}},content);
-        }))),
-      e("div",{className:"arrowPad"},
-        e("div",null),e("button",{className:"arrowBtn",onClick:()=>move(-1,0)},"↑"),e("div",null),
-        e("button",{className:"arrowBtn",onClick:()=>move(0,-1)},"←"),
-        e("button",{className:"arrowBtn",onClick:()=>move(1,0)},"↓"),
-        e("button",{className:"arrowBtn",onClick:()=>move(0,1)},"→"))),
-    e(GiveUp,{onLose:lose}));
-}
-
-// ---- 4. 規律密碼 ----
-function genNumberRound(){
-  const kind = pick(['arith','geom']);
-  if(kind==='arith'){
-    const start = randInt(1,10), diff = randInt(2,6)*pick([1,1,-1]);
-    const seq = [0,1,2,3].map(i=>start+diff*i);
-    const answer = start+diff*4;
-    const options = shuffle([answer, answer+diff*pick([1,-1])||answer+1, answer+randInt(1,3), answer-randInt(1,3)]);
-    return {prompt:`${seq.join('、')}、？`, options:[...new Set(options)].slice(0,4).length===4?[...new Set(options)]:shuffle([answer,answer+1,answer+2,answer-1]), answer};
-  } else {
-    const start = randInt(1,3), ratio=2;
-    const seq=[0,1,2,3].map(i=>start*Math.pow(ratio,i));
-    const answer = start*Math.pow(ratio,4);
-    const options = shuffle([answer, answer+ratio, Math.round(answer/ratio*1.5), answer-2]);
-    return {prompt:`${seq.join('、')}、？`, options:[...new Set(options)].slice(0,4).length===4?[...new Set(options)]:shuffle([answer,answer+2,answer-2,answer+4]), answer};
-  }
-}
-function genShapeRound(){
-  const pools = [['🔴','🔵'],['🔺','🔺','🔵'],['⭐','⭐','🌙']];
-  const cycle = pick(pools);
-  const seq = Array.from({length:5},(_,i)=>cycle[i%cycle.length]);
-  const answer = cycle[5%cycle.length];
-  const allEmoji = ['🔴','🔵','🔺','⭐','🌙','🟢'];
-  const options = shuffle([...new Set([answer, ...shuffle(allEmoji.filter(x=>x!==answer)).slice(0,3)])]);
-  return {prompt:seq.join(' '), options, answer, isEmoji:true};
-}
-function SequenceGame({onWin,onLose,rounds=3,needCorrect=2}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [data] = useState(()=>Array.from({length:rounds},()=> pick([genNumberRound,genShapeRound])()));
-  const [idx,setIdx] = useState(0);
-  const [correctCount,setCorrectCount] = useState(0);
-  const [picked,setPicked] = useState(null);
-  const cur = data[idx];
-
-  function choose(opt){
-    if(picked!==null) return;
-    setPicked(opt);
-    const ok = opt===cur.answer;
-    const newCount = correctCount + (ok?1:0);
-    setCorrectCount(newCount);
-    setTimeout(()=>{
-      if(idx+1 >= rounds){
-        if(newCount >= needCorrect) win(); else lose();
-      } else {
-        setIdx(idx+1); setPicked(null);
+Logic.sokoban = {
+  LAYOUTS: SOKOBAN_LAYOUTS,
+  // 8 種對稱變化（左右翻、上下翻、轉置）：解法長度相同，只是看起來不一樣
+  transform(layout, k) {
+    let g = layout.map(r => r.split(''));
+    if (k & 1) g = g.map(r => r.slice().reverse());
+    if (k & 2) g = g.slice().reverse();
+    if (k & 4) g = g[0].map((_, c) => g.map(r => r[c]));
+    return g.map(r => r.join(''));
+  },
+  parse(layout) {
+    const grid = layout.map(r => r.split(''));
+    let player = null, box = null, target = null;
+    grid.forEach((row, r) => row.forEach((ch, c) => {
+      if (ch === 'P') player = [r, c];
+      if (ch === 'B') box = [r, c];
+      if (ch === 'T') target = [r, c];
+    }));
+    return {grid, player, box, target};
+  },
+  // 窮舉所有可能的局面：最短解幾步、哪些局面還救得回來（救不回來 = 卡死）
+  analyze(layout) {
+    const {grid, player, box, target} = Logic.sokoban.parse(layout);
+    const key = (p, b) => p[0] + ',' + p[1] + '|' + b[0] + ',' + b[1];
+    const D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const isWall = (r, c) => !grid[r] || grid[r][c] === undefined || grid[r][c] === '#';
+    const dist = new Map(), succ = new Map(), q = [[player, box]];
+    dist.set(key(player, box), 0);
+    const won = b => b[0] === target[0] && b[1] === target[1];
+    while (q.length) {
+      const [p, b] = q.shift(), k = key(p, b), outs = [];
+      if (!won(b)) {
+        for (const [dr, dc] of D) {
+          const np = [p[0] + dr, p[1] + dc];
+          if (isWall(np[0], np[1])) continue;
+          let nb = b;
+          if (np[0] === b[0] && np[1] === b[1]) { nb = [b[0] + dr, b[1] + dc]; if (isWall(nb[0], nb[1])) continue; }
+          const nk = key(np, nb);
+          outs.push(nk);
+          if (!dist.has(nk)) { dist.set(nk, dist.get(k) + 1); q.push([np, nb]); }
+        }
       }
-    },700);
-  }
-
-  return e("div",null,
-    e("div",{className:"pTitle"},"規律密碼"),
-    e("div",{className:"pDesc"},"第 ",idx+1," / ",rounds," 題，需答對 ",needCorrect," 題以上才能過關"),
-    e("div",{style:{fontSize:cur.isEmoji?26:22,fontWeight:800,textAlign:"center",margin:"18px 0",fontFamily:"var(--mono)"}},cur.prompt),
-    e("div",{className:"choiceGrid",style:{maxWidth:340,margin:"0 auto"}},
-      cur.options.map((opt,i)=> e("button",{
-        key:i,
-        className:"choiceBtn",
-        style: picked!==null ? {
-          background: opt===cur.answer ? "var(--teal-soft)" : (opt===picked ? "var(--red-soft)" : "#fff"),
-          borderColor: opt===cur.answer ? "var(--teal)" : (opt===picked ? "var(--red)" : "var(--line)")
-        } : {},
-        onClick:()=>choose(opt)
-      }, String(opt)))),
-    e(GiveUp,{onLose:lose}));
-}
-
-// ---- 5. 24點 ----
-function canMake24(nums){
-  if(nums.length===1) return Math.abs(nums[0]-24)<1e-6;
-  for(let i=0;i<nums.length;i++){
-    for(let j=0;j<nums.length;j++){
-      if(i===j) continue;
-      const rest = nums.filter((_,idx)=>idx!==i&&idx!==j);
-      const a=nums[i], b=nums[j];
-      const cands = [a+b, a-b, a*b];
-      if(Math.abs(b)>1e-9) cands.push(a/b);
-      for(const c of cands){ if(canMake24([...rest,c])) return true; }
+      succ.set(k, outs);
     }
-  }
-  return false;
-}
-function gen24(){
-  for(let tries=0; tries<300; tries++){
-    const nums = Array.from({length:4},()=>randInt(1,9));
-    if(canMake24(nums)) return nums;
-  }
-  return [1,2,3,4].map(()=>randInt(1,9));
-}
-function TwentyFourGame({onWin,onLose}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [original] = useState(()=>gen24());
-  const [tiles,setTiles] = useState(()=>original.map((v,i)=>({id:i+'-0',val:v})));
-  const [selIdx,setSelIdx] = useState(null);
-  const [op,setOp] = useState(null);
-  const [tries,setTries] = useState(0);
-  const MAX_TRIES = 5;
-
-  function resetTiles(){ setTiles(original.map((v,i)=>({id:i+'-'+Math.random(),val:v}))); setSelIdx(null); setOp(null); }
-
-  function pickTile(i){
-    if(selIdx===null){ setSelIdx(i); return; }
-    if(selIdx===i){ setSelIdx(null); return; }
-    if(!op){ return; }
-    const a = tiles[selIdx].val, b = tiles[i].val;
-    let result;
-    if(op==='+') result = a+b;
-    else if(op==='-') result = a-b;
-    else if(op==='×') result = a*b;
-    else if(op==='÷'){ if(b===0){ return; } result = a/b; }
-    const rest = tiles.filter((_,idx)=>idx!==selIdx && idx!==i);
-    const nextTiles = [...rest, {id:Math.random()+'', val: Math.round(result*1000)/1000}];
-    setTiles(nextTiles); setSelIdx(null); setOp(null);
-    if(nextTiles.length===1){
-      if(Math.abs(nextTiles[0].val-24)<1e-6){ setTimeout(win,300); }
-      else {
-        const nt = tries+1; setTries(nt);
-        if(nt>=MAX_TRIES){ setTimeout(lose,400); }
-        else { setTimeout(resetTiles,700); }
-      }
+    const rev = new Map();
+    succ.forEach((outs, k) => outs.forEach(o => { if (!rev.has(o)) rev.set(o, []); rev.get(o).push(k); }));
+    const good = new Set(), stack = [];
+    let shortest = null;
+    dist.forEach((d, k) => {
+      const b = k.split('|')[1].split(',').map(Number);
+      if (won(b)) { good.add(k); stack.push(k); if (shortest === null || d < shortest) shortest = d; }
+    });
+    while (stack.length) { const k = stack.pop(); (rev.get(k) || []).forEach(pk => { if (!good.has(pk)) { good.add(pk); stack.push(pk); } }); }
+    return {shortest, good, states: dist.size, dist};
+  },
+  make(rng, cfg) {
+    const layout = Logic.sokoban.transform(rng.pick(SOKOBAN_LAYOUTS), rng.int(0, 7));
+    const info = Logic.sokoban.analyze(layout);
+    const parsed = Logic.sokoban.parse(layout);
+    return {type: 'sokoban', layout, grid: parsed.grid, start: {player: parsed.player, box: parsed.box}, target: parsed.target,
+      shortest: info.shortest, good: info.good, maxMoves: Math.ceil(info.shortest * cfg.stepFactor), attempts: cfg.attempts};
+  },
+  newAttempt(p) { return {player: p.start.player.slice(), box: p.start.box.slice(), steps: 0}; },
+  isWall(p, r, c) { return !p.grid[r] || p.grid[r][c] === undefined || p.grid[r][c] === '#'; },
+  // 走一步；撞牆、推不動回傳 false（不算步數）
+  move(p, a, dr, dc) {
+    const np = [a.player[0] + dr, a.player[1] + dc];
+    if (Logic.sokoban.isWall(p, np[0], np[1])) return false;
+    let nb = a.box;
+    if (np[0] === a.box[0] && np[1] === a.box[1]) {
+      nb = [a.box[0] + dr, a.box[1] + dc];
+      if (Logic.sokoban.isWall(p, nb[0], nb[1])) return false;
     }
+    a.player = np; a.box = nb; a.steps++;
+    return true;
+  },
+  status(p, a) {
+    if (a.box[0] === p.target[0] && a.box[1] === p.target[1]) return 'win';
+    const k = a.player[0] + ',' + a.player[1] + '|' + a.box[0] + ',' + a.box[1];
+    if (!p.good.has(k)) return 'stuck';
+    if (a.steps >= p.maxMoves) return 'out';
+    return 'go';
   }
+};
+//#END
 
-  return e("div",null,
-    e("div",{className:"pTitle"},"24 點挑戰"),
-    e("div",{className:"pDesc"},"依序點兩個數字、選一個運算，把 4 個數字合成 24。剩餘嘗試次數：",MAX_TRIES-tries),
-    e("div",{style:{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap",margin:"18px 0"}},
-      tiles.map((t,i)=> e("button",{key:t.id,className:`numTile ${selIdx===i?"sel":""}`,onClick:()=>pickTile(i)}, Number.isInteger(t.val)? t.val : t.val.toFixed(2)))),
-    e("div",{style:{display:"flex",gap:8,justifyContent:"center"}},
-      ['+','-','×','÷'].map(o=> e("button",{key:o,className:"opBtn",style:op===o?{background:"var(--teal)",color:"#fff",borderColor:"#1E5951"}:{},onClick:()=>setOp(o)},o))),
-    e("div",{className:"mini-note"},"先選數字 → 再選運算符號 → 再選第二個數字"),
-    e("div",{style:{display:"flex",justifyContent:"center",marginTop:10}},
-      e("button",{className:"btn gh",onClick:resetTiles},"重新排列")),
-    e(GiveUp,{onLose:lose}));
-}
+function SokobanGame({puzzle, onWin, onLose}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => ({a: Logic.sokoban.newAttempt(P), no: 1, done: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({moves: S.a.steps, attempts: S.no}));
+  const st = Logic.sokoban.status(P, S.a);
+  const left = P.attempts - S.no;           // 還能重來幾次
+  const cell = fitCell(P.grid[0].length, 38, 92);
 
-// ---- 6. 成語謎陣 ----
-const IDIOM_BANK = [
-  {clue:'形容做事非常小心謹慎，像走在薄冰上', answer:'如履薄冰', options:['如履薄冰','畫蛇添足','守株待兔','狐假虎威']},
-  {clue:'比喻多此一舉，做了不必要的事', answer:'畫蛇添足', options:['畫蛇添足','井底之蛙','亡羊補牢','對牛彈琴']},
-  {clue:'比喻見識淺薄，看不到廣大的世界', answer:'井底之蛙', options:['井底之蛙','如魚得水','畫龍點睛','東施效顰']},
-  {clue:'比喻事情發生後想辦法補救，還來得及', answer:'亡羊補牢', options:['亡羊補牢','杯弓蛇影','掩耳盜鈴','塞翁失馬']},
-  {clue:'形容抓住重點，使整體更生動', answer:'畫龍點睛', options:['畫龍點睛','班門弄斧','愚公移山','南轅北轍']},
-  {clue:'比喻仗著別人的勢力來欺負別人', answer:'狐假虎威', options:['狐假虎威','鶴立雞群','杯水車薪','四面楚歌']},
-  {clue:'比喻不聽別人的話，白費力氣說給不懂的人聽', answer:'對牛彈琴', options:['對牛彈琴','畫蛇添足','守株待兔','刻舟求劍']},
-  {clue:'比喻死守經驗，不知道變通', answer:'守株待兔', options:['守株待兔','刻舟求劍','亡羊補牢','井底之蛙']},
-  {clue:'比喻自己嚇自己，疑神疑鬼', answer:'杯弓蛇影', options:['杯弓蛇影','掩耳盜鈴','狐假虎威','畫龍點睛']},
-  {clue:'比喻自欺欺人，掩蓋不了事實', answer:'掩耳盜鈴', options:['掩耳盜鈴','塞翁失馬','亡羊補牢','班門弄斧']},
-  {clue:'比喻在行家面前賣弄本領，不自量力', answer:'班門弄斧', options:['班門弄斧','南轅北轍','愚公移山','四面楚歌']},
-  {clue:'比喻做事的方向跟目標完全相反', answer:'南轅北轍', options:['南轅北轍','愚公移山','四面楚歌','鶴立雞群']}
-];
-function IdiomGame({onWin,onLose,rounds=3,needCorrect=2}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [data] = useState(()=>shuffle(IDIOM_BANK).slice(0,rounds).map(q=>({...q, options:shuffle(q.options)})));
-  const [idx,setIdx] = useState(0);
-  const [correctCount,setCorrectCount] = useState(0);
-  const [picked,setPicked] = useState(null);
-  const cur = data[idx];
-
-  function choose(opt){
-    if(picked!==null) return;
-    setPicked(opt);
-    const ok = opt===cur.answer;
-    const newCount = correctCount + (ok?1:0);
-    setCorrectCount(newCount);
-    setTimeout(()=>{
-      if(idx+1>=rounds){ if(newCount>=needCorrect) win(); else lose(); }
-      else { setIdx(idx+1); setPicked(null); }
-    },700);
-  }
-  return e("div",null,
-    e("div",{className:"pTitle"},"成語謎陣"),
-    e("div",{className:"pDesc"},"第 ",idx+1," / ",rounds," 題，需答對 ",needCorrect," 題以上"),
-    e("div",{style:{fontSize:15,fontWeight:700,textAlign:"center",margin:"16px 0",lineHeight:1.7}},cur.clue),
-    cur.options.map((opt,i)=> e("button",{
-      key:i,
-      className:"optBtn",
-      style: picked!==null ? {
-        borderColor: opt===cur.answer ? "var(--teal)" : (opt===picked?"var(--red)":"var(--line)"),
-        background: opt===cur.answer ? "var(--teal-soft)" : (opt===picked?"var(--red-soft)":"#fff")
-      } : {},
-      onClick:()=>choose(opt)
-    }, opt)),
-    e(GiveUp,{onLose:lose}));
-}
-
-// ---- 7. 迷宮 ----
-const MAZES = [
-["#######","#S....#","#####.#","#.....#","#.#####","#....G#","#######"],
-["#######","#S.##.#","#.##..#","#....##","##.#..#","#....G#","#######"]
-];
-function findChar(layout,ch){
-  for(let r=0;r<layout.length;r++){ const c=layout[r].indexOf(ch); if(c!==-1) return {r,c}; }
-  return null;
-}
-function MazeGame({onWin,onLose,layout,moveLimit=26}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [init] = useState(()=>{
-    const lay = layout || pick(MAZES);
-    return {grid: lay.map(r=>r.split("")), start: findChar(lay,'S'), goal: findChar(lay,'G')};
+  useEffect(() => {
+    if (S.done) return;
+    if (st === 'win') { S.done = true; later(win, 350); }
+    else if ((st === 'stuck' || st === 'out') && left <= 0) { S.done = true; later(() => lose(st === 'stuck' ? 'stuck' : 'moves'), 1400); }
   });
-  const [pos,setPos] = useState(init.start);
-  const [moves,setMoves] = useState(0);
-  const isWall = (r,c) => !init.grid[r] || init.grid[r][c]===undefined || init.grid[r][c]==='#';
 
-  function move(dr,dc){
-    const nr=pos.r+dr, nc=pos.c+dc;
-    if(isWall(nr,nc)) return;
-    setPos({r:nr,c:nc});
-    const nm=moves+1; setMoves(nm);
-    if(nr===init.goal.r && nc===init.goal.c){ setTimeout(win,300); }
-    else if(nm>=moveLimit){ setTimeout(lose,300); }
+  function move(dr, dc) {
+    if (S.done || Logic.sokoban.status(P, S.a) !== 'go') return;
+    if (Logic.sokoban.move(P, S.a, dr, dc)) update();
   }
+  function restart() {
+    if (left <= 0 || S.done) return;
+    S.no++; S.a = Logic.sokoban.newAttempt(P); update();
+  }
+  useArrowKeys(move, !S.done);
 
-  return e("div",null,
-    e("div",{className:"pTitle"},"迷宮試煉"),
-    e("div",{className:"pDesc"},"用方向鍵走出迷宮，抵達 🚩。步數上限 ",moveLimit," （已走 ",moves," 步）"),
-    e("div",{className:"centerCol"},
-      e("div",{className:"mazeGrid",style:{gridTemplateColumns:`repeat(${init.grid[0].length},34px)`}},
-        init.grid.map((row,r)=>row.map((ch,c)=>{
-          let bg = ch==='#' ? "#1C2622" : "#EFE4C4";
-          let content = "";
-          if(init.goal.r===r && init.goal.c===c && !(pos.r===r&&pos.c===c)) content="🚩";
-          if(pos.r===r && pos.c===c) content="🧑";
-          return e("div",{key:`${r}-${c}`,className:"mazeCell",style:{background:bg}},content);
+  const boxOn = S.a.box[0] === P.target[0] && S.a.box[1] === P.target[1];
+  return e("div", null,
+    e("div", {className: "pTitle"}, "推箱迷城"),
+    e("div", {className: "pDesc"}, "走到箱子旁邊推它，把 📦 推到 🎯。箱子只能推、不能拉；推進死角就會卡住，按「重來」再試一次。"),
+    e(Hud, {items: [{label: "剩餘步數", value: Math.max(0, P.maxMoves - S.a.steps), warn: P.maxMoves - S.a.steps <= 4}, {label: "還能重來", value: Math.max(0, left) + " 次"}]}),
+    e("div", {className: "centerCol"},
+      e("div", {className: "mazeGrid", style: {gridTemplateColumns: `repeat(${P.grid[0].length},${cell}px)`, "--cell": cell + "px"}},
+        P.grid.map((row, r) => row.map((ch, c) => {
+          let content = "", bg = "#EFE4C4";
+          if (ch === '#') bg = "#1C2622";
+          else if (P.target[0] === r && P.target[1] === c) content = "🎯";
+          if (S.a.box[0] === r && S.a.box[1] === c) content = boxOn ? "✅" : "📦";
+          if (S.a.player[0] === r && S.a.player[1] === c) content = "🧑";
+          return e("div", {key: r + "-" + c, className: "mazeCell", style: {background: bg}}, content);
         }))),
-      e("div",{className:"arrowPad"},
-        e("div",null),e("button",{className:"arrowBtn",onClick:()=>move(-1,0)},"↑"),e("div",null),
-        e("button",{className:"arrowBtn",onClick:()=>move(0,-1)},"←"),
-        e("button",{className:"arrowBtn",onClick:()=>move(1,0)},"↓"),
-        e("button",{className:"arrowBtn",onClick:()=>move(0,1)},"→"))),
-    e(GiveUp,{onLose:lose}));
+      st === 'stuck' && !S.done && e("div", {className: "banner bad"}, "📦 箱子卡住了，沒辦法再推到目標。", left > 0 ? "按「重來」再試一次。" : "機會用完了。"),
+      st === 'out' && !S.done && e("div", {className: "banner bad"}, "步數用完了。", left > 0 ? "按「重來」再試一次。" : "機會用完了。"),
+      (st === 'stuck' || st === 'out') && S.done && e("div", {className: "banner bad"}, "機會用完了…"),
+      e(ArrowPad, {onMove: move, disabled: S.done || st !== 'go'}),
+      e("div", {style: {marginTop: 12}},
+        e("button", {className: "btn gh", disabled: left <= 0 || S.done, onClick: restart}, "↺ 重來（剩 " + Math.max(0, left) + " 次）"))),
+    e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.done}));
 }
 
-// ---- 8. 數獨 4x4 ----
-const SUDOKU_BASE = [[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]];
-function genSudoku(blanks=6){
-  const perm = shuffle([1,2,3,4]);
-  const solved = SUDOKU_BASE.map(row=>row.map(v=>perm[v-1]));
-  const cells = shuffle(Array.from({length:16},(_,i)=>i)).slice(0,blanks);
-  const puzzle = solved.map(row=>[...row]);
-  cells.forEach(idx=>{ puzzle[Math.floor(idx/4)][idx%4] = 0; });
-  return {puzzle, blankSet:new Set(cells)};
-}
-function checkSudokuValid(grid){
-  for(let i=0;i<4;i++){
-    const row = grid[i], col = grid.map(r=>r[i]);
-    if(row.includes(0) || col.includes(0)) return false;
-    if(new Set(row).size!==4 || new Set(col).size!==4) return false;
-  }
-  const boxes = [[0,0],[0,2],[2,0],[2,2]];
-  for(const [br,bc] of boxes){
-    const vals = [grid[br][bc],grid[br][bc+1],grid[br+1][bc],grid[br+1][bc+1]];
-    if(new Set(vals).size!==4) return false;
-  }
-  return true;
-}
-function SudokuGame({onWin,onLose}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [data] = useState(()=>genSudoku(6));
-  const [grid,setGrid] = useState(()=>data.puzzle.map(r=>[...r]));
-  const [selected,setSelected] = useState(null);
-  const [tries,setTries] = useState(0);
-  const MAX_TRIES = 6;
-
-  function selectCell(r,c){ if(data.blankSet.has(r*4+c)) setSelected({r,c}); }
-  function setNum(n){
-    if(!selected) return;
-    const ng = grid.map(row=>[...row]);
-    ng[selected.r][selected.c] = n;
-    setGrid(ng);
-  }
-  function check(){
-    const filled = grid.every(row=>row.every(v=>v!==0));
-    if(!filled) return;
-    if(checkSudokuValid(grid)){ win(); }
-    else {
-      const nt = tries+1; setTries(nt);
-      if(nt>=MAX_TRIES) lose();
+// ============================================================
+// 第 4 關 規律密碼（數列與圖形，由易到難，4 題對 3 題）
+// ============================================================
+//#LOGIC
+Logic.sequence = {
+  // ---- 數列產生器：回傳 5 個已知項，第 6 項是答案 ----
+  GEN: {
+    arith(r)    { const s = r.int(1, 20), d = r.int(2, 9) * (r.next() < 0.25 ? -1 : 1); return {kind: 'arith', t: [0,1,2,3,4,5].map(i => s + d * i)}; },
+    arithBig(r) { const s = r.int(5, 60), d = r.pick([-1, 1]) * r.int(6, 15); return {kind: 'arith', t: [0,1,2,3,4,5].map(i => s + d * i)}; },
+    geom2(r)    { const s = r.int(1, 5); return {kind: 'geom', t: [0,1,2,3,4,5].map(i => s * Math.pow(2, i))}; },
+    geom3(r)    { const s = r.int(1, 3); return {kind: 'geom', t: [0,1,2,3,4,5].map(i => s * Math.pow(3, i))}; },
+    altDiff(r)  { const s = r.int(1, 10), a = r.int(1, 4), b = r.int(5, 9); const t = [s]; for (let i = 0; i < 5; i++) t.push(t[i] + (i % 2 === 0 ? a : b)); return {kind: 'alt', t}; },
+    secondOrder(r) { const s = r.int(1, 10), d = r.int(1, 3), k = r.int(1, 3); const t = [s]; let df = d; for (let i = 0; i < 5; i++) { t.push(t[i] + df); df += k; } return {kind: 'quad', t}; },
+    squares(r)  { const o = r.int(0, 2); return {kind: 'quad', t: [1,2,3,4,5,6].map(i => (i + o) * (i + o))}; },
+    triangle(r) { const o = r.int(0, 1); return {kind: 'quad', t: [1,2,3,4,5,6].map(i => (i + o) * (i + o + 1) / 2)}; },
+    fib(r)      { const a = r.int(1, 4), b = r.int(1, 5); const t = [a, b]; for (let i = 2; i < 6; i++) t.push(t[i - 1] + t[i - 2]); return {kind: 'fib', t}; },
+    doublePlus(r) { const s = r.int(1, 3), c = r.pick([1, -1]); const t = [s]; for (let i = 0; i < 5; i++) t.push(t[i] * 2 + c); return {kind: 'dbl', t}; }
+  },
+  // 每一題的難度分級：越後面越難（王者試煉不用這一關的題）
+  TIERS: [
+    ['arith'],
+    ['arithBig', 'geom2', 'altDiff'],
+    ['secondOrder', 'squares', 'triangle', 'geom3', 'fib', 'doublePlus'],
+    ['secondOrder', 'fib', 'doublePlus', 'geom3', 'triangle']
+  ],
+  SHAPE_RULES: [
+    () => ({cyc: ['🔴', '🔵'], n: 5}),
+    () => ({cyc: ['🔺', '🔺', '🔵'], n: 5}),
+    () => ({cyc: ['⭐', '🌙', '🌙'], n: 5}),
+    () => ({cyc: ['🔴', '🔵', '🟢'], n: 5}),
+    () => ({cyc: ['🟦', '🟦', '🟨', '🟥'], n: 7}),
+    () => ({grow: ['⭐', '🌙'], n: 8})
+  ],
+  // 「還有另一條簡單規律也套得進已知項，但答案不同」→ 這題有歧義，不能出
+  rivals(t) {
+    const K = t.slice(0, 5), out = [];
+    const d = K.slice(1).map((v, i) => v - K[i]);
+    if (d.every(x => x === d[0])) out.push(K[4] + d[0]);                                   // 等差
+    if (K[0] !== 0 && K.slice(1).every((v, i) => v * K[0] === K[i] * K[1])) out.push(K[4] * K[1] / K[0]); // 等比
+    const d2 = d.slice(1).map((v, i) => v - d[i]);
+    if (d2.every(x => x === d2[0])) out.push(K[4] + d[3] + d2[0]);                          // 二階等差（平方、三角形數…）
+    if (K.slice(2).every((v, i) => v === K[i + 1] + K[i])) out.push(K[4] + K[3]);           // 費氏
+    if (d[2] === d[0] && d[3] === d[1]) out.push(K[4] + d[2]);                                                   // 兩種差交替（下一個差回到第一種）
+    return out;
+  },
+  makeNumber(r, tier) {
+    const names = Logic.sequence.TIERS[tier];
+    for (let tries = 0; tries < 200; tries++) {
+      const g = Logic.sequence.GEN[r.pick(names)](r);
+      const terms = g.t.slice(0, 5), answer = g.t[5];
+      if (terms.concat([answer]).some(v => !Number.isInteger(v) || Math.abs(v) > 999)) continue;
+      if (new Set(terms).size < 4) continue;
+      const rv = Logic.sequence.rivals(g.t);
+      if (rv.some(x => x !== answer)) continue;           // 有別的合理答案 → 重出
+      // 常見的錯誤答案（照等差、等比、二階…的慣性算出來的）
+      const d = terms.map((v, i) => v - (terms[i - 1] || 0)).slice(1);
+      const cand = [terms[4] + d[3], terms[4] * 2, terms[4] + terms[3], answer + 1, answer - 1, answer + 2, answer - 2, answer + d[3], answer - d[3], terms[4] + d[0], Math.round(terms[4] * terms[4] / terms[3])];
+      const wrong = [];
+      for (const c of r.shuffle(cand)) { if (c !== answer && Number.isInteger(c) && wrong.indexOf(c) < 0) wrong.push(c); if (wrong.length === 3) break; }
+      for (let k = 3; wrong.length < 3; k++) { const c = answer + k * r.pick([-1, 1]); if (c !== answer && wrong.indexOf(c) < 0) wrong.push(c); }
+      return {shape: false, prompt: terms.join('、') + '、？', answer, options: r.shuffle([answer].concat(wrong)), kind: g.kind, terms};
     }
+    throw new Error('數列題產生失敗');
+  },
+  makeShape(r, hard) {
+    const rules = Logic.sequence.SHAPE_RULES;
+    const rule = hard ? rules[r.pick([4, 5])]() : rules[r.pick([0, 1, 2, 3])]();
+    const seq = [];
+    if (rule.cyc) { for (let i = 0; i < rule.n + 1; i++) seq.push(rule.cyc[i % rule.cyc.length]); }
+    else { // 越來越多：⭐🌙 ⭐⭐🌙 ⭐⭐⭐🌙 …
+      let k = 1; while (seq.length < rule.n + 1) { for (let j = 0; j < k && seq.length < rule.n + 1; j++) seq.push(rule.grow[0]); if (seq.length < rule.n + 1) seq.push(rule.grow[1]); k++; }
+    }
+    const shown = seq.slice(0, rule.n), answer = seq[rule.n];
+    const all = ['🔴', '🔵', '🟢', '⭐', '🌙', '🔺', '🟦', '🟨', '🟥'];
+    const wrong = r.shuffle(all.filter(x => x !== answer)).slice(0, 3);
+    return {shape: true, prompt: shown.join(' ') + ' ？', answer, options: r.shuffle([answer].concat(wrong)), kind: 'shape', terms: shown};
+  },
+  make(rng, cfg) {
+    const rounds = [];
+    for (let i = 0; i < cfg.rounds; i++) {
+      const r = rng.sub('q' + i);
+      const tier = Math.min(i, 3);
+      // 第 1、3 題（前半）偶爾出圖形題，其餘是數列
+      const useShape = (i === 0 && r.next() < 0.5) || (i === 2 && r.next() < 0.3);
+      rounds.push(useShape ? Logic.sequence.makeShape(r, i >= 2) : Logic.sequence.makeNumber(r, tier));
+    }
+    return {type: 'sequence', rounds, need: cfg.need};
   }
-  return e("div",null,
-    e("div",{className:"pTitle"},"數獨要塞"),
-    e("div",{className:"pDesc"},"每列、每行、每個 2x2 方框都要填滿 1~4 且不重複。檢查次數上限 ",MAX_TRIES," （已用 ",tries,"）"),
-    e("div",{className:"centerCol"},
-      e("div",{className:"sudokuGrid"},
-        grid.map((row,r)=>row.map((v,c)=>{
-          const isFixed = !data.blankSet.has(r*4+c);
-          const isSel = selected && selected.r===r && selected.c===c;
-          return e("div",{key:`${r}-${c}`,className:`sudokuCell ${isFixed?"fixed":""} ${isSel?"sel":""}`,onClick:()=>selectCell(r,c)}, v||"");
-        }))),
-      e("div",{className:"padRow",style:{marginBottom:12}},
-        [1,2,3,4].map(n=> e("button",{key:n,className:"numTile",onClick:()=>setNum(n)},n)),
-        e("button",{className:"numTile",onClick:()=>setNum(0)},"×")),
-      e("button",{className:"btn pri",onClick:check},"檢查答案")),
-    e(GiveUp,{onLose:lose}));
+};
+//#END
+
+function SequenceGame({puzzle, onWin, onLose, compact}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => ({idx: 0, ok: 0, bad: 0, picked: null, over: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({mistakes: S.bad}));
+  const cur = P.rounds[S.idx];
+  const total = P.rounds.length, allowedBad = total - P.need;
+
+  function choose(opt) {
+    if (S.picked !== null || S.over) return;
+    S.picked = opt;
+    if (opt === cur.answer) S.ok++; else S.bad++;
+    update();
+    later(() => {
+      if (S.ok >= P.need) { S.over = true; update(); win(); return; }
+      if (S.bad > allowedBad) { S.over = true; update(); lose('wrong'); return; }
+      S.idx++; S.picked = null; update();
+    }, 800);
+  }
+  return e("div", null,
+    !compact && e("div", {className: "pTitle"}, "規律密碼"),
+    e("div", {className: "pDesc"}, `找出規律，選出「？」該是什麼。共 ${total} 題，答對 ${P.need} 題就過關；越後面越難。`),
+    e(Hud, {items: [{label: "第", value: (S.idx + 1) + "/" + total + " 題"}, {label: "答對", value: S.ok + "/" + P.need}, {label: "還能答錯", value: Math.max(0, allowedBad - S.bad), warn: allowedBad - S.bad <= 0}]}),
+    e("div", {style: {fontSize: cur.shape ? 26 : 24, fontWeight: 800, textAlign: "center", margin: "18px 0", fontFamily: "var(--mono)", lineHeight: 1.5}}, cur.prompt),
+    e("div", {className: "choiceGrid", style: {maxWidth: 340, margin: "0 auto"}},
+      cur.options.map((opt, i) => e("button", {
+        key: i + ":" + S.idx, className: "choiceBtn",
+        style: S.picked !== null ? {
+          background: opt === cur.answer ? "var(--teal-soft)" : (opt === S.picked ? "var(--red-soft)" : "#fff"),
+          borderColor: opt === cur.answer ? "var(--teal)" : (opt === S.picked ? "var(--red)" : "var(--line)")
+        } : {},
+        onClick: () => choose(opt)
+      }, String(opt)))),
+    !compact && e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.over}));
 }
 
-// ---- 9. 推理密室 ----
-const LOGIC_PUZZLES = [
-  {
-    text:'小安、小博、小晴、小雨四人，每人喜歡一種水果：蘋果、香蕉、葡萄、橘子（不重複）。\n① 小安不喜歡蘋果和香蕉。\n② 小博喜歡葡萄。\n③ 小晴不喜歡橘子。\n④ 小雨喜歡蘋果。',
-    question:'請問小安喜歡哪種水果？', options:['蘋果','香蕉','葡萄','橘子'], answer:'橘子'
+// ============================================================
+// 第 5 關 24點挑戰（整數運算：除法只能整除，不會有小數誤差）
+// ============================================================
+//#LOGIC
+Logic.twentyfour = {
+  // 把兩張牌 i、j 用 op 合成一張（i 是前面那個數）；不合法回傳 null
+  apply(tiles, i, j, op) {
+    if (i === j || !tiles[i] || !tiles[j]) return null;
+    const a = tiles[i].v, b = tiles[j].v;
+    let v;
+    if (op === '+') v = a + b;
+    else if (op === '-') v = a - b;
+    else if (op === '×') v = a * b;
+    else if (op === '÷') { if (b === 0 || a % b !== 0) return null; v = a / b; }
+    else return null;
+    return tiles.filter((_, k) => k !== i && k !== j).concat([{v}]);
   },
-  {
-    text:'三位同學參加賽跑，得到第一、二、三名：阿凱、小蓉、阿德。\n① 阿凱不是第一名。\n② 小蓉比阿德先到終點。\n③ 阿德不是最後一名。',
-    question:'請問誰是第一名？', options:['阿凱','小蓉','阿德'], answer:'小蓉'
+  // 有幾種不同的算法（用數值集合近似，越少越難）
+  solutions(nums) {
+    const seen = new Set();
+    const rec = (tiles, expr) => {
+      if (tiles.length === 1) { if (tiles[0].v === 24) seen.add(expr.join('')); return; }
+      for (let i = 0; i < tiles.length; i++) for (let j = 0; j < tiles.length; j++) {
+        if (i === j) continue;
+        for (const op of ['+', '-', '×', '÷']) {
+          const nt = Logic.twentyfour.apply(tiles, i, j, op);
+          if (!nt) continue;
+          const ne = expr.filter((_, k) => k !== i && k !== j).concat(['(' + expr[i] + op + expr[j] + ')']);
+          rec(nt, ne);
+        }
+      }
+    };
+    rec(nums.map(v => ({v})), nums.map(String));
+    return seen.size;
   },
-  {
-    text:'小竹、小雨、小晴三人，養的寵物分別是狗、貓、鳥其中一種（不重複）。\n① 小竹沒有養鳥。\n② 小雨養的不是貓也不是狗。\n③ 小晴沒有養貓。',
-    question:'請問小雨養什麼寵物？', options:['狗','貓','鳥'], answer:'鳥'
+  solvable(nums) {
+    const rec = tiles => {
+      if (tiles.length === 1) return tiles[0].v === 24;
+      for (let i = 0; i < tiles.length; i++) for (let j = 0; j < tiles.length; j++) {
+        if (i === j) continue;
+        for (const op of ['+', '-', '×', '÷']) { const nt = Logic.twentyfour.apply(tiles, i, j, op); if (nt && rec(nt)) return true; }
+      }
+      return false;
+    };
+    return rec(nums.map(v => ({v})));
+  },
+  // hard=true：只出「算法很少」的題目（王者試煉用）
+  make(rng, cfg) {
+    for (let tries = 0; tries < 500; tries++) {
+      const nums = [0, 1, 2, 3].map(() => rng.int(1, cfg.hard ? 10 : 9));
+      if (nums.indexOf(24) >= 0) continue;
+      if (!Logic.twentyfour.solvable(nums)) continue;
+      const n = Logic.twentyfour.solutions(nums);
+      if (cfg.hard ? n > 12 : n < 4) continue;      // 一般：至少 4 種算法（不會卡得太死）；王者：算法很少的才出
+      return {type: 'twentyfour', nums, tries: cfg.tries, solutions: n};
+    }
+    throw new Error('24點題目產生失敗');
   }
+};
+//#END
+
+function TwentyFourGame({puzzle, onWin, onLose, compact}) {
+  const P = puzzle;
+  const init = () => P.nums.map((v, i) => ({id: 'i' + i, v}));
+  const [S, update, later] = useGame(() => ({tiles: init(), history: [], sel: null, op: null, tries: 0, msg: '', over: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({mistakes: S.tries}));
+  const nextId = useRef(0);
+
+  function say(m) { S.msg = m; update(); }
+  function reset() { if (S.over) return; S.tiles = init(); S.history = []; S.sel = null; S.op = null; S.msg = ''; update(); }
+  function undo() { if (S.over || !S.history.length) return; S.tiles = S.history.pop(); S.sel = null; S.op = null; S.msg = ''; update(); }
+  function pickTile(i) {
+    if (S.over) return;
+    if (S.sel === null) { S.sel = i; S.msg = ''; update(); return; }
+    if (S.sel === i) { S.sel = null; S.op = null; update(); return; }
+    if (!S.op) { S.sel = i; update(); return; }          // 還沒選運算符號：改選這一張當第一個數
+    const nt = Logic.twentyfour.apply(S.tiles, S.sel, i, S.op);
+    if (!nt) { S.sel = null; S.op = null; say("÷ 要剛好整除才能用（例如 8÷2），換個算法吧"); return; }
+    S.history.push(S.tiles);
+    nt[nt.length - 1].id = 'n' + (nextId.current++);
+    S.tiles = nt; S.sel = null; S.op = null; S.msg = '';
+    if (nt.length === 1) {
+      if (nt[0].v === 24) { S.over = true; update(); later(win, 400); return; }
+      S.tries++;
+      if (S.tries >= P.tries) { S.over = true; S.msg = '算出 ' + nt[0].v + '，不是 24。次數用完了…'; update(); later(() => lose('wrong'), 1200); return; }
+      S.msg = '算出 ' + nt[0].v + '，不是 24。再試一次！';
+      update(); later(() => { if (!S.over) { S.tiles = init(); S.history = []; update(); } }, 900); return;
+    }
+    update();
+  }
+  const step = S.sel === null ? "① 先點一個數字" : (!S.op ? "② 再選 ＋ － × ÷" : "③ 最後點另一個數字");
+  return e("div", null,
+    !compact && e("div", {className: "pTitle"}, "24 點挑戰"),
+    e("div", {className: "pDesc"}, "用四個數字和 ＋ － × ÷ 湊出 24（每個數字都要用到、只能用一次）。除法要剛好整除。"),
+    e(Hud, {items: [{label: "還能試", value: (P.tries - S.tries) + " 次", warn: P.tries - S.tries <= 1}]}),
+    e("div", {style: {display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap", margin: "16px 0"}},
+      S.tiles.map((t, i) => e("button", {key: t.id, className: "numTile big" + (S.sel === i ? " sel" : ""), onClick: () => pickTile(i)}, String(t.v)))),
+    e("div", {style: {display: "flex", gap: 8, justifyContent: "center"}},
+      ['+', '-', '×', '÷'].map(o => e("button", {key: o, className: "opBtn", disabled: S.over, style: S.op === o ? {background: "var(--teal)", color: "#fff", borderColor: "#1E5951"} : {}, onClick: () => { if (S.sel !== null) { S.op = (S.op === o ? null : o); update(); } else say("請先點一個數字"); }}, o))),
+    e("div", {className: "mini-note"}, step),
+    S.msg && e("div", {className: "banner info"}, S.msg),
+    e("div", {style: {display: "flex", justifyContent: "center", gap: 10, marginTop: 10}},
+      e("button", {className: "btn gh", disabled: S.over || !S.history.length, onClick: undo}, "↩ 上一步"),
+      e("button", {className: "btn gh", disabled: S.over, onClick: reset}, "↺ 重新排列")),
+    !compact && e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.over}));
+}
+
+// ============================================================
+// 第 6 關 成語謎陣（5 題對 4 題；前 2 題常見成語、後 3 題較難）
+// ============================================================
+//#LOGIC
+// g = 語意群組：同一題的四個選項不會出現同一群組的兩個成語（避免有兩個答案都說得通）
+const IDIOM_BANK = [
+  // ---- 常見（lv:1）----
+  {w:'如履薄冰', g:'careful',  lv:1, clue:'形容做事非常小心謹慎，好像走在薄薄的冰面上'},
+  {w:'守口如瓶', g:'careful',  lv:1, clue:'形容說話謹慎，把祕密守得牢牢的，一個字也不透露'},
+  {w:'畫蛇添足', g:'bonus',    lv:1, clue:'比喻做了多餘的事，結果反而把事情弄糟'},
+  {w:'井底之蛙', g:'narrow',   lv:1, clue:'比喻見識狹小，不知道外面的世界有多大的人'},
+  {w:'亡羊補牢', g:'remedy',   lv:1, clue:'比喻出了差錯以後趕緊想辦法補救，還不算太晚'},
+  {w:'狐假虎威', g:'borrow',   lv:1, clue:'比喻藉著別人的權勢來欺負或嚇唬人'},
+  {w:'對牛彈琴', g:'futile',   lv:1, clue:'比喻對不懂道理的人講道理，白費力氣'},
+  {w:'守株待兔', g:'luck',     lv:1, clue:'比喻不肯努力，只想靠運氣不勞而獲'},
+  {w:'掩耳盜鈴', g:'selfdeceit', lv:1, clue:'比喻自己欺騙自己，以為別人也看不出來'},
+  {w:'杯弓蛇影', g:'fear',     lv:1, clue:'比喻疑神疑鬼，自己嚇自己'},
+  {w:'畫龍點睛', g:'bonus',    lv:1, clue:'比喻在最關鍵的地方加上一筆，讓整體變得更生動傳神'},
+  {w:'愚公移山', g:'will',     lv:1, clue:'比喻有恆心、不怕困難，只要堅持下去就能成功'},
+  {w:'鶴立雞群', g:'stand',    lv:1, clue:'比喻一個人的才能或儀表特別出眾，在人群中很突出'},
+  {w:'南轅北轍', g:'opposite', lv:1, clue:'比喻做法和想達到的目標完全相反'},
+  {w:'雪中送炭', g:'help',     lv:1, clue:'比喻在別人最困難、最需要的時候給予幫助'},
+  {w:'一石二鳥', g:'twofold',  lv:1, clue:'比喻做一件事，同時得到兩種好處'},
+  // ---- 較難（lv:2）----
+  {w:'刻舟求劍', g:'rigid',    lv:2, clue:'比喻拘泥成規，不知道要隨著情況變化而改變做法'},
+  {w:'揠苗助長', g:'rush',     lv:2, clue:'比喻不顧事物發展的規律，急著求成，反而把事情弄壞'},
+  {w:'買櫝還珠', g:'priority', lv:2, clue:'比喻取捨不當，只看重外表，卻忽略了真正有價值的東西'},
+  {w:'望梅止渴', g:'selfdeceit', lv:2, clue:'比喻用空想來安慰自己，實際上解決不了問題'},
+  {w:'濫竽充數', g:'overreach', lv:2, clue:'比喻沒有真本事的人混在行家之中湊人數'},
+  {w:'紙上談兵', g:'theory',   lv:2, clue:'比喻只會空談理論，卻不能解決實際的問題'},
+  {w:'破釜沉舟', g:'will',     lv:2, clue:'比喻下定決心，不顧一切向前，不給自己留後路'},
+  {w:'臥薪嘗膽', g:'will',     lv:2, clue:'比喻刻苦自勵、發憤圖強，立志洗刷恥辱'},
+  {w:'三顧茅廬', g:'invite',   lv:2, clue:'比喻真心誠意，一再地邀請有才能的人出來幫忙'},
+  {w:'塞翁失馬', g:'fortune',  lv:2, clue:'比喻一時的損失也許會變成好事，禍福很難預料'},
+  {w:'唇亡齒寒', g:'bond',     lv:2, clue:'比喻彼此關係密切、利害相關，一方有難，另一方也會受到影響'},
+  {w:'杯水車薪', g:'overreach', lv:2, clue:'比喻力量太小，對大問題一點幫助也沒有'},
+  {w:'四面楚歌', g:'surrounded', lv:2, clue:'比喻四周都是敵人或反對的聲音，陷入孤立無援的處境'},
+  {w:'東施效顰', g:'imitate',  lv:2, clue:'比喻不顧自己的條件，盲目模仿別人，結果反而更糟'},
+  {w:'驚弓之鳥', g:'fear',     lv:2, clue:'比喻曾經受過驚嚇的人，遇到一點動靜就非常害怕'},
+  {w:'螳臂擋車', g:'overreach', lv:2, clue:'比喻不自量力，想用微小的力量去抵擋強大的力量'},
+  {w:'見異思遷', g:'fickle',   lv:2, clue:'比喻意志不堅定，看見別的事物就改變原來的主意'},
+  {w:'一鳴驚人', g:'stand',    lv:2, clue:'比喻平時默默無聞，一旦表現出來就讓大家驚豔'},
+  {w:'孟母三遷', g:'environment', lv:2, clue:'比喻為了孩子的成長，特別重視選擇良好的環境'},
+  {w:'完璧歸趙', g:'return',   lv:2, clue:'比喻把原來的東西完好無損地歸還給主人'},
+  {w:'錦上添花', g:'bonus',    lv:2, clue:'比喻在已經很好的事物上，再增添更美好的東西'},
+  {w:'胸有成竹', g:'confident', lv:2, clue:'比喻做事之前心裡已經有完整的計畫和把握'},
+  {w:'按部就班', g:'order',    lv:2, clue:'比喻做事依照一定的步驟和順序，一步一步來'}
 ];
-function LogicGame({onWin,onLose}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [q] = useState(()=>{ const p = pick(LOGIC_PUZZLES); return {...p, options: shuffle(p.options)}; });
-  const [picked,setPicked] = useState(null);
-  function choose(opt){
-    if(picked!==null) return;
-    setPicked(opt);
-    setTimeout(()=>{ if(opt===q.answer) win(); else lose(); },700);
+Logic.idiom = {
+  BANK: IDIOM_BANK,
+  make(rng, cfg) {
+    const bank = IDIOM_BANK;
+    const plan = [];
+    for (let i = 0; i < cfg.rounds; i++) plan.push(i < 2 ? 1 : 2);   // 前面簡單、後面難
+    const used = new Set(), rounds = [];
+    plan.forEach(lv => {
+      const pool = rng.shuffle(bank.filter(b => b.lv === lv && !used.has(b.w)));
+      const ans = pool[0];
+      used.add(ans.w);
+      // 干擾選項：群組和答案不同、彼此也不同群組
+      const wrong = [], groups = new Set([ans.g]);
+      for (const b of rng.shuffle(bank)) {
+        if (b.w === ans.w || groups.has(b.g)) continue;
+        wrong.push(b); groups.add(b.g);
+        if (wrong.length === 3) break;
+      }
+      rounds.push({clue: ans.clue, answer: ans.w, options: rng.shuffle([ans.w].concat(wrong.map(x => x.w)))});
+    });
+    return {type: 'idiom', rounds, need: cfg.need};
   }
-  return e("div",null,
-    e("div",{className:"pTitle"},"推理密室"),
-    e("div",{className:"pDesc"},"仔細看線索，只有一次作答機會！"),
-    e("div",{style:{whiteSpace:"pre-line",fontSize:14,lineHeight:1.8,background:"#fff",border:"1px solid var(--line)",borderRadius:12,padding:14,marginBottom:14}},q.text),
-    e("div",{style:{fontWeight:800,marginBottom:10}},q.question),
-    q.options.map((opt,i)=> e("button",{
-      key:i, className:"optBtn",
-      style: picked!==null ? {
-        borderColor: opt===q.answer?"var(--teal)":(opt===picked?"var(--red)":"var(--line)"),
-        background: opt===q.answer?"var(--teal-soft)":(opt===picked?"var(--red-soft)":"#fff")
+};
+//#END
+
+function IdiomGame({puzzle, onWin, onLose}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => ({idx: 0, ok: 0, bad: 0, picked: null, over: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({mistakes: S.bad}));
+  const cur = P.rounds[S.idx];
+  const total = P.rounds.length, allowedBad = total - P.need;
+
+  function choose(opt) {
+    if (S.picked !== null || S.over) return;
+    S.picked = opt;
+    if (opt === cur.answer) S.ok++; else S.bad++;
+    update();
+    later(() => {
+      if (S.ok >= P.need) { S.over = true; update(); win(); return; }
+      if (S.bad > allowedBad) { S.over = true; update(); lose('wrong'); return; }
+      S.idx++; S.picked = null; update();
+    }, 900);
+  }
+  return e("div", null,
+    e("div", {className: "pTitle"}, "成語謎陣"),
+    e("div", {className: "pDesc"}, `看解釋，選出正確的成語。共 ${total} 題，答對 ${P.need} 題過關；越後面越難。`),
+    e(Hud, {items: [{label: "第", value: (S.idx + 1) + "/" + total + " 題"}, {label: "答對", value: S.ok + "/" + P.need}, {label: "還能答錯", value: Math.max(0, allowedBad - S.bad), warn: allowedBad - S.bad <= 0}]}),
+    e("div", {style: {fontSize: 15, fontWeight: 700, textAlign: "center", margin: "16px 0", lineHeight: 1.8}}, cur.clue),
+    cur.options.map((opt, i) => e("button", {
+      key: i + ":" + S.idx, className: "optBtn",
+      style: S.picked !== null ? {
+        borderColor: opt === cur.answer ? "var(--teal)" : (opt === S.picked ? "var(--red)" : "var(--line)"),
+        background: opt === cur.answer ? "var(--teal-soft)" : (opt === S.picked ? "var(--red-soft)" : "#fff")
       } : {},
-      onClick:()=>choose(opt)
+      onClick: () => choose(opt)
     }, opt)),
-    e(GiveUp,{onLose:lose}));
+    e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.over}));
 }
 
-// ---- 10. 王者試煉（三階段）----
-function BossGame({onWin,onLose}){
-  const [win,lose] = useGuardedResult(onWin,onLose);
-  const [stage,setStage] = useState(0);
-  const bossMaze = ["#####","#S..#","###.#","###G#","#####"];
-  return e("div",null,
-    e("div",{className:"pTitle"},"王者試煉"),
-    e("div",{className:"pDesc"},"連續完成三個關卡才能通過，中途失敗就得重新挑戰整個王者試煉！"),
-    e("div",{className:"stageDots"},[0,1,2].map(i=> e("span",{key:i,className:i<stage?"done":(i===stage?"on":"")}))),
-    stage===0 && e(MemoryGame,{key:"s0",pairCount:3,maxMoves:8,onWin:()=>setStage(1),onLose:lose}),
-    stage===1 && e(SequenceGame,{key:"s1",rounds:1,needCorrect:1,onWin:()=>setStage(2),onLose:lose}),
-    stage===2 && e(MazeGame,{key:"s2",layout:bossMaze,moveLimit:10,onWin:win,onLose:lose}));
+// ============================================================
+// 第 7 關 迷宮試煉（每次隨機生成；一定連通、一定走得出去）
+// ============================================================
+//#LOGIC
+Logic.maze = {
+  // 用「隨機深度優先」挖出完美迷宮：任兩格之間恰好一條路，不會有封死的區域
+  carve(rng, cw, ch) {
+    const H = ch * 2 + 1, W = cw * 2 + 1;
+    const g = Array.from({length: H}, () => Array(W).fill('#'));
+    const seen = Array.from({length: ch}, () => Array(cw).fill(false));
+    const stack = [[0, 0]]; seen[0][0] = true; g[1][1] = '.';
+    while (stack.length) {
+      const [r, c] = stack[stack.length - 1];
+      const nb = rng.shuffle([[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]).filter(([a, b]) => a >= 0 && b >= 0 && a < ch && b < cw && !seen[a][b]);
+      if (!nb.length) { stack.pop(); continue; }
+      const [a, b] = nb[0];
+      seen[a][b] = true;
+      g[r * 2 + 1 + (a - r)][c * 2 + 1 + (b - c)] = '.';   // 打通牆
+      g[a * 2 + 1][b * 2 + 1] = '.';
+      stack.push([a, b]);
+    }
+    return g;
+  },
+  shortest(g, from, to) {
+    const H = g.length, W = g[0].length, d = Array.from({length: H}, () => Array(W).fill(-1));
+    d[from[0]][from[1]] = 0; const q = [from];
+    while (q.length) {
+      const [r, c] = q.shift();
+      if (r === to[0] && c === to[1]) return d[r][c];
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = r + dr, b = c + dc;
+        if (g[a] && g[a][b] === '.' && d[a][b] < 0) { d[a][b] = d[r][c] + 1; q.push([a, b]); }
+      }
+    }
+    return -1;
+  },
+  // 多挖幾個候選，挑「最短路徑夠長」的，讓迷宮不會一眼就走完
+  make(rng, cfg) {
+    const minLen = Math.round(cfg.cw * cfg.ch * 1.2);
+    let best = null;
+    for (let k = 0; k < 60; k++) {
+      const g = Logic.maze.carve(rng, cfg.cw, cfg.ch);
+      const s = [1, 1], t = [g.length - 2, g[0].length - 2];
+      const len = Logic.maze.shortest(g, s, t);
+      if (!best || len > best.len) best = {g, len, s, t};
+      if (best.len >= minLen) break;
+    }
+    return {type: 'maze', grid: best.g, start: best.s, goal: best.t, shortest: best.len, maxMoves: Math.ceil(best.len * cfg.slack)};
+  },
+  newState(p) { return {pos: p.start.slice(), steps: 0, visited: [p.start[0] + ',' + p.start[1]]}; },
+  move(p, st, dr, dc) {
+    const r = st.pos[0] + dr, c = st.pos[1] + dc;
+    if (!p.grid[r] || p.grid[r][c] !== '.') return false;
+    st.pos = [r, c]; st.steps++; st.visited.push(r + ',' + c);
+    return true;
+  },
+  status(p, st) {
+    if (st.pos[0] === p.goal[0] && st.pos[1] === p.goal[1]) return 'win';
+    if (st.steps >= p.maxMoves) return 'lose';
+    return 'go';
+  }
+};
+//#END
+
+function MazeGame({puzzle, onWin, onLose, compact}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => Object.assign(Logic.maze.newState(P), {done: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({moves: S.steps}));
+  const cell = fitCell(P.grid[0].length, 34, 92);
+
+  function move(dr, dc) {
+    if (S.done) return;
+    if (!Logic.maze.move(P, S, dr, dc)) return;
+    const st = Logic.maze.status(P, S);
+    if (st !== 'go') S.done = true;
+    update();
+    if (st === 'win') later(win, 300);
+    if (st === 'lose') later(() => lose('moves'), 900);
+  }
+  useArrowKeys(move, !S.done);
+  const left = P.maxMoves - S.steps;
+  const seen = new Set(S.visited);
+  return e("div", null,
+    !compact && e("div", {className: "pTitle"}, "迷宮試煉"),
+    e("div", {className: "pDesc"}, "從 🧑 走到 🚩。走過的路會變淺黃色；走回頭路也算步數，要看準再走。"),
+    e(Hud, {items: [{label: "剩餘步數", value: Math.max(0, left), warn: left <= Math.ceil(P.shortest * 0.25)}]}),
+    e("div", {className: "centerCol"},
+      e("div", {className: "mazeGrid", style: {gridTemplateColumns: `repeat(${P.grid[0].length},${cell}px)`, "--cell": cell + "px"}},
+        P.grid.map((row, r) => row.map((ch, c) => {
+          let bg = ch === '#' ? "#1C2622" : (seen.has(r + ',' + c) ? "#F6E7A8" : "#EFE4C4");
+          let content = "";
+          if (P.goal[0] === r && P.goal[1] === c) content = "🚩";
+          if (S.pos[0] === r && S.pos[1] === c) content = "🧑";
+          return e("div", {key: r + "-" + c, className: "mazeCell", style: {background: bg}}, content);
+        }))),
+      e(ArrowPad, {onMove: move, disabled: S.done})),
+    !compact && e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.done}));
 }
 
-const LEVEL_COMPONENTS = {
-  memory:MemoryGame, spotdiff:SpotDiffGame, sokoban:SokobanGame, sequence:SequenceGame,
-  twentyfour:TwentyFourGame, idiom:IdiomGame, maze:MazeGame, sudoku:SudokuGame,
-  logic:LogicGame, boss:BossGame
+// ============================================================
+// 第 8 關 數獨要塞（6×6，每題只有唯一解）
+// ============================================================
+//#LOGIC
+Logic.sudoku = {
+  N: 6,
+  boxOf(r, c) { return Math.floor(r / 2) * 2 + Math.floor(c / 3); },     // 2 列 × 3 行的宮
+  candidates(g, r, c) {
+    const used = {};
+    for (let i = 0; i < 6; i++) { used[g[r][i]] = 1; used[g[i][c]] = 1; }
+    const br = Math.floor(r / 2) * 2, bc = Math.floor(c / 3) * 3;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) used[g[br + i][bc + j]] = 1;
+    const out = []; for (let v = 1; v <= 6; v++) if (!used[v]) out.push(v);
+    return out;
+  },
+  // 數有幾個解（最多數到 limit 就停）
+  countSolutions(grid, limit) {
+    const g = grid.map(r => r.slice());
+    let count = 0;
+    const rec = () => {
+      let best = null, bestC = null;
+      for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) if (g[r][c] === 0) {
+        const cs = Logic.sudoku.candidates(g, r, c);
+        if (cs.length === 0) return;
+        if (!best || cs.length < bestC.length) { best = [r, c]; bestC = cs; }
+      }
+      if (!best) { count++; return; }
+      for (const v of bestC) { g[best[0]][best[1]] = v; rec(); g[best[0]][best[1]] = 0; if (count >= limit) return; }
+    };
+    rec();
+    return count;
+  },
+  fullGrid(rng) {
+    const g = Array.from({length: 6}, () => Array(6).fill(0));
+    const rec = pos => {
+      if (pos === 36) return true;
+      const r = Math.floor(pos / 6), c = pos % 6;
+      for (const v of rng.shuffle(Logic.sudoku.candidates(g, r, c))) { g[r][c] = v; if (rec(pos + 1)) return true; }
+      g[r][c] = 0; return false;
+    };
+    rec(0);
+    return g;
+  },
+  make(rng, cfg) {
+    const solution = Logic.sudoku.fullGrid(rng);
+    const puzzle = solution.map(r => r.slice());
+    let blanks = 0;
+    for (const idx of rng.shuffle(Array.from({length: 36}, (_, i) => i))) {
+      if (blanks >= cfg.blanks) break;
+      const r = Math.floor(idx / 6), c = idx % 6, keep = puzzle[r][c];
+      puzzle[r][c] = 0;
+      if (Logic.sudoku.countSolutions(puzzle, 2) !== 1) puzzle[r][c] = keep; else blanks++;
+    }
+    return {type: 'sudoku', puzzle, solution, blanks, checks: cfg.checks};
+  },
+  // 整盤都填滿而且每列、每行、每宮都沒有重複才算對
+  isValid(g) {
+    for (let i = 0; i < 6; i++) {
+      const row = new Set(g[i]), col = new Set(g.map(r => r[i]));
+      if (row.size !== 6 || col.size !== 6 || row.has(0) || col.has(0)) return false;
+    }
+    for (let br = 0; br < 6; br += 2) for (let bc = 0; bc < 6; bc += 3) {
+      const s = new Set(); for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) s.add(g[br + i][bc + j]);
+      if (s.size !== 6 || s.has(0)) return false;
+    }
+    return true;
+  }
+};
+//#END
+
+function SudokuGame({puzzle, onWin, onLose}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => ({grid: P.puzzle.map(r => r.slice()), sel: null, wrong: 0, msg: '', over: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({mistakes: S.wrong}));
+  const cell = fitCell(6, 52, 100);
+
+  function setNum(n) {
+    if (S.over || !S.sel) return;
+    const [r, c] = S.sel;
+    if (P.puzzle[r][c] !== 0) return;
+    S.grid[r][c] = n; S.msg = ''; update();
+  }
+  function check() {
+    if (S.over) return;
+    const empty = S.grid.reduce((t, row) => t + row.filter(v => v === 0).length, 0);
+    if (empty > 0) { S.msg = '還有 ' + empty + ' 格是空的，填完再檢查。（這樣不會扣次數）'; update(); return; }
+    if (Logic.sudoku.isValid(S.grid)) { S.over = true; S.msg = '全部正確！'; update(); later(win, 500); return; }
+    S.wrong++;
+    if (S.wrong >= P.checks) { S.over = true; S.msg = '檢查次數用完了…'; update(); later(() => lose('wrong'), 1000); return; }
+    S.msg = '還有地方不對，每列、每行、每個 2×3 的方框都要是 1~6 不重複。還剩 ' + (P.checks - S.wrong) + ' 次檢查。';
+    update();
+  }
+  useEffect(() => {
+    const on = ev => { if (/^[1-6]$/.test(ev.key)) setNum(Number(ev.key)); else if (ev.key === 'Backspace' || ev.key === 'Delete' || ev.key === '0') setNum(0); };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+  const empty = S.grid.reduce((t, row) => t + row.filter(v => v === 0).length, 0);
+  return e("div", null,
+    e("div", {className: "pTitle"}, "數獨要塞"),
+    e("div", {className: "pDesc"}, "每一列、每一行、每個粗線框（2×3）都要填滿 1~6，不能重複。點空格再點數字。這題只有一種正確答案。"),
+    e(Hud, {items: [{label: "空格", value: empty}, {label: "還能檢查", value: (P.checks - S.wrong) + " 次", warn: P.checks - S.wrong <= 1}]}),
+    e("div", {className: "centerCol"},
+      e("div", {className: "sudoku6", style: {"--sc": cell + "px"}},
+        S.grid.map((row, r) => row.map((v, c) => {
+          const fixed = P.puzzle[r][c] !== 0, sel = S.sel && S.sel[0] === r && S.sel[1] === c;
+          return e("div", {
+            key: r + "-" + c,
+            className: "sudokuCell" + (fixed ? " fixed" : "") + (sel ? " sel" : "") + (c === 2 ? " bR" : "") + (r === 1 || r === 3 ? " bB" : ""),
+            onClick: () => { if (!fixed && !S.over) { S.sel = [r, c]; update(); } }
+          }, v || "");
+        }))),
+      e("div", {className: "padRow", style: {marginBottom: 12}},
+        [1, 2, 3, 4, 5, 6].map(n => e("button", {key: n, className: "numTile", disabled: S.over, onClick: () => setNum(n)}, n)),
+        e("button", {className: "numTile", disabled: S.over, onClick: () => setNum(0), "aria-label": "清除"}, "×")),
+      S.msg && e("div", {className: "banner info", style: {maxWidth: 340}}, S.msg),
+      e("button", {className: "btn pri", disabled: S.over, onClick: check}, "檢查答案")),
+    e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.over}));
+}
+
+// ============================================================
+// 第 9 關 推理密室（每題由程式產生，線索剛好足夠推出唯一答案）
+// ============================================================
+//#LOGIC
+Logic.logic = {
+  NAMES: ['小安', '小博', '小晴', '小雨', '小竹', '阿凱', '小蓉', '阿德', '小美', '小宇'],
+  THEMES: [
+    {key: 'fruit', values: ['蘋果', '香蕉', '葡萄', '橘子', '西瓜', '芭樂'], eq: (p, v) => p + '最喜歡' + v, ne: (p, v) => p + '不是最喜歡' + v, either: (p, a, b) => p + '最喜歡的是' + a + '或' + b, q: p => '請問' + p + '最喜歡哪一種水果？'},
+    {key: 'pet',   values: ['小狗', '小貓', '小鳥', '小魚', '兔子', '烏龜'], eq: (p, v) => p + '養的是' + v, ne: (p, v) => p + '養的不是' + v, either: (p, a, b) => p + '養的是' + a + '或' + b, q: p => '請問' + p + '養的是什麼寵物？'},
+    {key: 'sport', values: ['籃球', '游泳', '跑步', '桌球', '羽球', '足球'], eq: (p, v) => p + '擅長' + v, ne: (p, v) => p + '不擅長' + v, either: (p, a, b) => p + '擅長' + a + '或' + b, q: p => '請問' + p + '擅長什麼運動？'},
+    {key: 'drink', values: ['紅茶', '牛奶', '果汁', '豆漿', '綠茶', '奶茶'], eq: (p, v) => p + '點的是' + v, ne: (p, v) => p + '點的不是' + v, either: (p, a, b) => p + '點的是' + a + '或' + b, q: p => '請問' + p + '點的是什麼飲料？'}
+  ],
+  RANK_LABEL: ['第 1 名', '第 2 名', '第 3 名', '第 4 名', '第 5 名', '第 6 名'],
+  perms(n) {
+    const out = [], rec = (cur, left) => { if (!left.length) { out.push(cur); return; } left.forEach((x, i) => rec(cur.concat([x]), left.slice(0, i).concat(left.slice(i + 1)))); };
+    rec([], Array.from({length: n}, (_, i) => i));
+    return out;
+  },
+  // 一條線索在某個答案（perm[人] = 值或名次）下是否成立
+  holds(s, perm) {
+    switch (s.t) {
+      case 'eq': return perm[s.p] === s.v;
+      case 'ne': return perm[s.p] !== s.v;
+      case 'either': return perm[s.p] === s.a || perm[s.p] === s.b;
+      case 'before': return perm[s.p] < perm[s.q];
+      case 'adj': return Math.abs(perm[s.p] - perm[s.q]) === 1;
+      case 'top': return perm[s.p] < s.k;
+      case 'notTop': return perm[s.p] >= s.k;
+    }
+    return false;
+  },
+  countSolutions(n, clues) { return Logic.logic.perms(n).filter(pm => clues.every(c => Logic.logic.holds(c, pm))).length; },
+  candidates(kind, n, sol) {
+    const L = Logic.logic, out = [];
+    for (let p = 0; p < n; p++) {
+      for (let v = 0; v < n; v++) {
+        out.push({t: 'eq', p, v}); out.push({t: 'ne', p, v});
+        for (let b = v + 1; b < n; b++) out.push({t: 'either', p, a: v, b});
+      }
+      if (kind === 'rank') {
+        for (let q = 0; q < n; q++) if (q !== p) { out.push({t: 'before', p, q}); if (p < q) out.push({t: 'adj', p, q}); }
+        for (let k = 2; k < n; k++) { out.push({t: 'top', p, k}); out.push({t: 'notTop', p, k}); }
+      }
+    }
+    const ok = out.filter(s => L.holds(s, sol));
+    return kind === 'rank' ? ok.filter(s => s.t !== 'eq' && s.t !== 'ne' && s.t !== 'either' || s.t === 'ne' || s.t === 'either' || s.t === 'eq') : ok;
+  },
+  text(kind, theme, names, s) {
+    if (kind === 'assign') {
+      if (s.t === 'eq') return theme.eq(names[s.p], theme.values[s.v]);
+      if (s.t === 'ne') return theme.ne(names[s.p], theme.values[s.v]);
+      return theme.either(names[s.p], theme.values[s.a], theme.values[s.b]);
+    }
+    const P = names[s.p], Q = names[s.q];
+    if (s.t === 'eq') return P + '是第 ' + (s.v + 1) + ' 名';
+    if (s.t === 'ne') return P + '不是第 ' + (s.v + 1) + ' 名';
+    if (s.t === 'either') return P + '的名次是第 ' + (s.a + 1) + ' 名或第 ' + (s.b + 1) + ' 名';
+    if (s.t === 'before') return P + '比' + Q + '先到終點';
+    if (s.t === 'adj') return P + '和' + Q + '的名次剛好相鄰（差 1 名）';
+    if (s.t === 'top') return P + '進了前 ' + s.k + ' 名';
+    if (s.t === 'notTop') return P + '沒有進前 ' + s.k + ' 名';
+  },
+  makeOne(rng, kind, n) {
+    const L = Logic.logic;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const theme = rng.pick(L.THEMES);
+      const names = rng.shuffle(L.NAMES).slice(0, n);
+      const sol = rng.shuffle(Array.from({length: n}, (_, i) => i));     // sol[人] = 值 / 名次
+      const pool = L.candidates(kind, n, sol);
+      // 直接點名的線索（eq）放最後才抽，讓題目主要靠排除法
+      const weight = s => (s.t === 'eq' ? 3 : 0) + rng.next() * 2;
+      const order = pool.map(s => ({s, w: weight(s)})).sort((a, b) => a.w - b.w).map(x => x.s);
+      const clues = [];
+      for (const s of order) { clues.push(s); if (L.countSolutions(n, clues) === 1) break; }
+      if (L.countSolutions(n, clues) !== 1) continue;
+      // 去掉多餘的線索：拿掉任何一條都會出現不只一個解 = 剛剛好
+      for (const s of rng.shuffle(clues.slice())) {
+        const rest = clues.filter(x => x !== s);
+        if (rest.length && L.countSolutions(n, rest) === 1) clues.splice(clues.indexOf(s), 1);
+      }
+      if (clues.length > 9 || clues.length < n - 1) continue;
+      const pos = {}; let awkward = false;
+      clues.forEach(c => { if (c.t === 'either' || c.t === 'eq') { if (pos[c.p]) awkward = true; pos[c.p] = 1; } });
+      if (awkward) continue;                                        // 同一個人的「是…或…」線索只留一條，句子才不怪
+      // 問題：挑一個沒有被直接點名的對象
+      const eqAbout = new Set(clues.filter(c => c.t === 'eq').map(c => c.p));
+      const cand = Array.from({length: n}, (_, i) => i).filter(i => !eqAbout.has(i));
+      if (!cand.length) continue;
+      const qp = rng.pick(cand);
+      let question, answer, options, rows, cols;
+      if (kind === 'assign') {
+        question = theme.q(names[qp]); answer = theme.values[sol[qp]];
+        options = rng.shuffle(theme.values.slice(0, n)); rows = names; cols = theme.values.slice(0, n);
+        // 只用 n 個值：把值表縮成 n 個（n=4 時用前 4 個）→ 需確保 sol 值域 < n，上面 sol 已經是 0..n-1
+      } else {
+        const who = sol[qp];       // 這個人的名次（0 起算）
+        question = '請問第 ' + (who + 1) + ' 名是誰？'; answer = names[qp];
+        options = rng.shuffle(names.slice()); rows = names; cols = L.RANK_LABEL.slice(0, n);
+      }
+      return {kind, n, names, theme: theme.key, values: theme.values.slice(0, n), clueSpecs: clues, clues: clues.map(c => L.text(kind, theme, names, c)),
+        question, answer, options, rows, cols, sol, qp};
+    }
+    throw new Error('推理題產生失敗');
+  },
+  make(rng, cfg) {
+    const kinds = ['assign', rng.pick(['assign', 'rank']), rng.pick(['assign', 'rank'])];
+    const rounds = [];
+    for (let i = 0; i < cfg.rounds; i++) rounds.push(Logic.logic.makeOne(rng.sub('r' + i), kinds[i % 3], cfg.sizes[i]));
+    return {type: 'logic', rounds, need: cfg.need};
+  }
+};
+//#END
+
+function NoteGrid({rows, cols}) {
+  const [cells, setCells] = useState(() => rows.map(() => cols.map(() => '')));
+  const cycle = {'': '✕', '✕': '✓', '✓': ''};
+  return e("div", {style: {overflowX: "auto", marginBottom: 6}},
+    e("div", {className: "mini-note", style: {marginTop: 0, marginBottom: 6}}, "📝 筆記格（只有你看得到）：點一下打 ✕＝不是、再點打 ✓＝確定"),
+    e("table", {className: "noteGrid"},
+      e("thead", null, e("tr", null, e("th", null, ""), cols.map((c, j) => e("th", {key: j}, c)))),
+      e("tbody", null, rows.map((r, i) => e("tr", {key: i}, e("th", null, r),
+        cols.map((_, j) => e("td", {key: j}, e("button", {
+          className: "noteCell" + (cells[i][j] === '✕' ? " x" : (cells[i][j] === '✓' ? " o" : "")),
+          onClick: () => setCells(cs => cs.map((row, a) => row.map((v, b) => (a === i && b === j) ? cycle[v] : v)))
+        }, cells[i][j]))))))));
+}
+
+function LogicGame({puzzle, onWin, onLose}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => ({idx: 0, ok: 0, bad: 0, picked: null, over: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({mistakes: S.bad}));
+  const cur = P.rounds[S.idx];
+  const total = P.rounds.length, allowedBad = total - P.need;
+
+  function choose(opt) {
+    if (S.picked !== null || S.over) return;
+    S.picked = opt;
+    if (opt === cur.answer) S.ok++; else S.bad++;
+    update();
+    later(() => {
+      if (S.ok >= P.need) { S.over = true; update(); win(); return; }
+      if (S.bad > allowedBad) { S.over = true; update(); lose('wrong'); return; }
+      S.idx++; S.picked = null; update();
+    }, 1000);
+  }
+  return e("div", null,
+    e("div", {className: "pTitle"}, "推理密室"),
+    e("div", {className: "pDesc"}, `根據所有線索推理出唯一的答案。共 ${total} 題，答對 ${P.need} 題過關，每題只有一次作答機會。`),
+    e(Hud, {items: [{label: "第", value: (S.idx + 1) + "/" + total + " 題"}, {label: "答對", value: S.ok + "/" + P.need}, {label: "還能答錯", value: Math.max(0, allowedBad - S.bad), warn: allowedBad - S.bad <= 0}]}),
+    e("div", {style: {fontWeight: 800, marginBottom: 6, fontSize: 14}}, cur.kind === 'rank' ? "🏃 " + cur.n + " 位同學賽跑，沒有同名次。線索：" : "🔎 " + cur.n + " 位同學，每個人的答案都不一樣。線索："),
+    e("ol", {className: "clueList"}, cur.clues.map((c, i) => e("li", {key: i}, c))),
+    e(NoteGrid, {key: "n" + S.idx, rows: cur.rows, cols: cur.cols}),
+    e("div", {style: {fontWeight: 800, margin: "12px 0 10px"}}, cur.question),
+    cur.options.map((opt, i) => e("button", {
+      key: i + ":" + S.idx, className: "optBtn",
+      style: S.picked !== null ? {
+        borderColor: opt === cur.answer ? "var(--teal)" : (opt === S.picked ? "var(--red)" : "var(--line)"),
+        background: opt === cur.answer ? "var(--teal-soft)" : (opt === S.picked ? "var(--red-soft)" : "#fff")
+      } : {},
+      onClick: () => choose(opt)
+    }, opt)),
+    e(GiveUp, {onGiveUp: () => lose('giveup'), disabled: S.over}));
+}
+
+// ============================================================
+// 第 10 關 王者試煉（記憶 → 24 點 → 大迷宮，連續三階段）
+// ============================================================
+//#LOGIC
+Logic.boss = {
+  STAGES: [{key: 'memory', title: '第 1 階段：記憶翻牌'}, {key: 'twentyfour', title: '第 2 階段：24 點'}, {key: 'maze', title: '第 3 階段：大迷宮'}],
+  make(rng, cfg) {
+    return {type: 'boss', stages: [
+      Logic.memory.make(rng.sub('s1'), {pairs: cfg.pairs, maxMoves: cfg.maxMoves}),
+      Logic.twentyfour.make(rng.sub('s2'), {tries: cfg.tries, hard: true}),
+      Logic.maze.make(rng.sub('s3'), {cw: cfg.cw, ch: cfg.ch, slack: cfg.slack})
+    ]};
+  }
+};
+//#END
+
+function BossGame({puzzle, onWin, onLose}) {
+  const P = puzzle;
+  const [S, update, later] = useGame(() => ({stage: 0, moves: 0, mistakes: 0, banner: '', over: false}));
+  const [win, lose] = useGuardedResult(onWin, onLose, () => ({moves: S.moves, mistakes: S.mistakes, stage: S.stage + 1}));
+  const stats = st => { S.moves += (st && st.moves) || 0; S.mistakes += (st && st.mistakes) || 0; };
+
+  function passed(st) {
+    stats(st);
+    if (S.stage >= 2) { S.over = true; update(); win(); return; }
+    S.banner = Logic.boss.STAGES[S.stage].title.replace(/：.*/, '') + ' 通過！';
+    S.stage++; update();
+    later(() => { S.banner = ''; update(); }, 1800);
+  }
+  function failed(reason, st) { stats(st); S.over = true; update(); lose(reason); }
+
+  const commonProps = {onWin: passed, onLose: failed, compact: true};
+  const stage = S.stage;
+  return e("div", null,
+    e("div", {className: "pTitle"}, "王者試煉"),
+    e("div", {className: "pDesc"}, "連續完成三個階段才能過關。任何一個階段失敗，這次挑戰就結束（分數不退）。"),
+    e("div", {className: "stageDots"}, [0, 1, 2].map(i => e("span", {key: i, className: i < stage ? "done" : (i === stage ? "on" : "")}))),
+    e("div", {style: {textAlign: "center", fontWeight: 800, color: "var(--gold-dark)", marginBottom: 8}}, Logic.boss.STAGES[stage].title),
+    S.banner && e("div", {className: "banner ok"}, "✅ " + S.banner),
+    stage === 0 && e(MemoryGame, Object.assign({key: "b0", puzzle: P.stages[0]}, commonProps)),
+    stage === 1 && e(TwentyFourGame, Object.assign({key: "b1", puzzle: P.stages[1]}, commonProps)),
+    stage === 2 && e(MazeGame, Object.assign({key: "b2", puzzle: P.stages[2]}, commonProps)),
+    e(GiveUp, {onGiveUp: () => failed('giveup'), disabled: S.over}));
+}
+
+// ============================================================
+// 畫面：登入、地圖（含班級排行榜）、闖關、結算、徽章牆
+// ============================================================
+const COMPONENTS = {
+  memory: MemoryGame, spotdiff: SpotDiffGame, sokoban: SokobanGame, sequence: SequenceGame,
+  twentyfour: TwentyFourGame, idiom: IdiomGame, maze: MazeGame, sudoku: SudokuGame,
+  logic: LogicGame, boss: BossGame
 };
 
-// ============================================================
-// 畫面元件
-// ============================================================
+function newTicket() {
+  return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function makePuzzle(level, ticket) {
+  return Logic[level.type].make(makeRng(ticket + '/' + level.id), level.cfg);
+}
+function levelName(id) { const l = LEVELS.find(x => x.id === id); return l ? l.name : '第' + id + '關'; }
+function playerFrom(base, status) {
+  const g = (status && status.gameProgress) || {};
+  return Object.assign({}, base, {
+    points: status && status.points != null ? status.points : base.points,
+    completed: g.completed || base.completed || [],
+    stats: g.stats || base.stats || {},
+    board: (status && status.board) || base.board || null
+  });
+}
 
-function LoginScreen({onReady}){
-  const [loading,setLoading] = useState(true);
-  const [errMsg,setErrMsg] = useState(null);
-  const [roster,setRoster] = useState(null);
-  const [classId,setClassId] = useState(null);
-  const [joining,setJoining] = useState(false);
-
-  function load(){
-    setLoading(true); setErrMsg(null);
-    gs('gameRoster').then(r=>{
-      if(!r || !r.classes){ setErrMsg('讀不到班級名單，請確認 Apps Script 已經部署好遊戲後端。'); setLoading(false); return; }
-      setRoster(r); setLoading(false);
-    }).catch(err=>{ setErrMsg(err.message); setLoading(false); });
+class ErrorBoundary extends React.Component {
+  constructor(p) { super(p); this.state = {err: null}; }
+  static getDerivedStateFromError(err) { return {err}; }
+  render() {
+    if (this.state.err) return e("div", {className: "panel"},
+      e("div", {className: "err-box"}, "這一關發生了意外錯誤，真的很抱歉！請把這件事告訴老師，老師看得到你的挑戰紀錄。"),
+      e("div", {style: {marginTop: 14, textAlign: "center"}}, e("button", {className: "btn pri", onClick: this.props.onExit}, "回到地圖")));
+    return this.props.children;
   }
-  useEffect(load,[]);
+}
 
-  async function pickStudent(cls, s){
+// ---------- 排行榜 ----------
+function RankBoard({board, onRefresh, refreshing}) {
+  if (!board) return null;
+  const meInTop = board.top.some(x => x.me);
+  const medal = n => n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : n;
+  const row = (x, key) => e("div", {key, className: "rrow" + (x.me ? " me" : "")},
+    e("span", {className: "no"}, medal(x.rank)),
+    e("span", {className: "nm"}, x.name, x.me ? "（我）" : ""),
+    e("span", {className: "dots10", title: "通關 " + x.cleared + " 關"}, Array.from({length: 10}, (_, i) => e("i", {key: i, className: i < x.cleared ? "on" : ""}))),
+    e("span", {className: "lv"}, x.cleared, "/10"),
+    x.playing ? e("span", {className: "live"}, "🔥 第" + x.playing + "關") : null);
+  return e("div", {className: "board"},
+    e("h3", null, "🏆 班級闖關排行榜", e("span", {className: "spring"}),
+      e("button", {className: "refresh", disabled: refreshing, onClick: onRefresh}, refreshing ? "更新中…" : "↻ 更新")),
+    e("div", {className: "mini"}, "全班 ", board.total, " 人．通關越多越前面，同樣關數先通關的排前面（不顯示分數）"),
+    board.top.length === 0
+      ? e("div", {className: "mini-note", style: {margin: "12px 0 4px"}}, "還沒有人通關。誰會是第一位闖關王？")
+      : board.top.map((x, i) => row(x, "t" + i)),
+    (!meInTop && board.me.cleared > 0) && e("div", null,
+      e("div", {className: "mini", style: {textAlign: "center", margin: "6px 0 0"}}, "⋯"),
+      row({rank: board.me.rank, name: "", me: true, cleared: board.me.cleared, playing: 0}, "me")),
+    board.me.cleared === 0 && board.top.length > 0 && e("div", {className: "mini-note", style: {margin: "10px 0 0"}}, "你還沒通關任何一關，通關第 1 關就能上榜！"),
+    e("div", {className: "livebar"},
+      board.playing.length
+        ? ["🔥 正在挑戰：", board.playing.map((p, i) => e("span", {key: i}, i ? "、" : "", e("b", null, p.me ? "你" : p.name), "（", levelName(p.levelId), "）"))]
+        : "現在沒有同學在挑戰中"));
+}
+
+function LoginScreen({onReady}) {
+  const [loading, setLoading] = useState(true);
+  const [errMsg, setErrMsg] = useState(null);
+  const [roster, setRoster] = useState(null);
+  const [classId, setClassId] = useState(null);
+  const [joining, setJoining] = useState(false);
+
+  function load() {
+    setLoading(true); setErrMsg(null);
+    gs('gameRoster').then(r => {
+      if (!r || !r.classes) { setErrMsg('讀不到班級名單，請確認 Apps Script 已經部署好遊戲後端。'); setLoading(false); return; }
+      setRoster(r); setLoading(false);
+    }).catch(err => { setErrMsg(err.message); setLoading(false); });
+  }
+  useEffect(load, []);
+
+  async function pickStudent(cls, s) {
     setJoining(true);
-    try{
-      const status = await gs('gameStatus', {className:cls.name, studentId:s.id, studentName:s.name});
-      onReady({className:cls.name, studentId:s.id, studentName:s.name, points:status.points||0, completed:(status.gameProgress&&status.gameProgress.completed)||[]});
-    }catch(err){
+    try {
+      const status = await gs('gameStatus', {className: cls.name, studentId: s.id, studentName: s.name});
+      onReady(playerFrom({className: cls.name, studentId: s.id, studentName: s.name}, status));
+    } catch (err) {
       setErrMsg(err.message); setJoining(false);
     }
   }
 
-  if(loading) return e("div",{className:"center-loading"},"連線中，正在讀取班級名單…");
-  if(errMsg) return e("div",{className:"wrap"},
-    e("div",{className:"brandhead"},e("div",{className:"em"},"🗺️"),e("h1",null,"闖關挑戰")),
-    e("div",{className:"panel"},
-      e("div",{className:"err-box"},"連線失敗：",errMsg),
-      e("div",{style:{marginTop:14,textAlign:"center"}},e("button",{className:"btn pri",onClick:load},"重試"))));
+  if (loading) return e("div", {className: "center-loading"}, "連線中，正在讀取班級名單…");
+  if (errMsg) return e("div", {className: "wrap"},
+    e("div", {className: "brandhead"}, e("div", {className: "em"}, "🗺️"), e("h1", null, "闖關挑戰")),
+    e("div", {className: "panel"},
+      e("div", {className: "err-box"}, "連線失敗：", errMsg),
+      e("div", {style: {marginTop: 14, textAlign: "center"}}, e("button", {className: "btn pri", onClick: () => { setJoining(false); load(); }}, "重試"))));
 
   const classes = roster.classes;
-  if(!classId){
-    return e("div",{className:"wrap"},
-      e("div",{className:"brandhead"},e("div",{className:"em"},"🗺️"),e("h1",null,"闖關挑戰"),e("div",{className:"sub"},"花分數挑戰關卡，看誰能破關！")),
-      e("div",{className:"panel"},
-        e("div",{className:"stepTitle"},"第一步：選擇你的班級"),
-        e("div",{className:"choiceGrid"},
-          classes.map(c=> e("button",{key:c.id,className:"choiceBtn",onClick:()=>setClassId(c.id)}, c.name)))));
+  if (!classId) {
+    return e("div", {className: "wrap"},
+      e("div", {className: "brandhead"}, e("div", {className: "em"}, "🗺️"), e("h1", null, "闖關挑戰"), e("div", {className: "sub"}, "花分數挑戰關卡，看誰能破關！")),
+      e("div", {className: "panel"},
+        e("div", {className: "stepTitle"}, "第一步：選擇你的班級"),
+        e("div", {className: "choiceGrid"},
+          classes.map(c => e("button", {key: c.id, className: "choiceBtn", onClick: () => setClassId(c.id)}, c.name)))));
   }
-  const cls = classes.find(c=>c.id===classId);
-  return e("div",{className:"wrap"},
-    e("div",{className:"brandhead"},e("div",{className:"em"},"🗺️"),e("h1",null,"闖關挑戰"),e("div",{className:"sub"},cls.name)),
-    e("div",{className:"panel"},
-      e("div",{className:"stepTitle"},"第二步：你是誰？"),
-      e("div",{className:"choiceGrid"},
-        cls.students.map(s=> e("button",{
-          key:s.id, className:"choiceBtn", disabled:joining,
-          onClick:()=>pickStudent(cls,s)
-        }, s.name))),
-      e("div",{className:"mini-note"},"選了自己的名字後，只會看到你自己的分數，不會看到同學的。"),
-      e("div",{style:{marginTop:14,textAlign:"center"}},
-        e("button",{className:"btn gh",disabled:joining,onClick:()=>setClassId(null)},"← 換班級"))));
+  const cls = classes.find(c => c.id === classId);
+  return e("div", {className: "wrap"},
+    e("div", {className: "brandhead"}, e("div", {className: "em"}, "🗺️"), e("h1", null, "闖關挑戰"), e("div", {className: "sub"}, cls.name)),
+    e("div", {className: "panel"},
+      e("div", {className: "stepTitle"}, "第二步：你是誰？"),
+      e("div", {className: "choiceGrid"},
+        cls.students.map(s => e("button", {key: s.id, className: "choiceBtn", disabled: joining, onClick: () => pickStudent(cls, s)}, s.name))),
+      e("div", {className: "mini-note"}, "選了自己的名字後，只會看到你自己的分數。排行榜只會顯示同學的姓名和通關關數，不會顯示分數。"),
+      e("div", {style: {marginTop: 14, textAlign: "center"}},
+        e("button", {className: "btn gh", disabled: joining, onClick: () => setClassId(null)}, "← 換班級"))));
 }
 
-function ConfirmModal({level,points,onConfirm,onCancel}){
+function ConfirmModal({level, points, busy, onConfirm, onCancel}) {
   const enough = points >= level.cost;
-  return e("div",{className:"overlay",onClick:onCancel},
-    e("div",{className:"modalBox",onClick:ev=>ev.stopPropagation()},
-      e("h3",null,"挑戰「",level.name,"」？"),
-      e("p",null, enough
+  return e("div", {className: "overlay", onClick: busy ? undefined : onCancel},
+    e("div", {className: "modalBox", onClick: ev => ev.stopPropagation()},
+      e("h3", null, "挑戰「", level.name, "」？"),
+      e("p", null, enough
         ? `需要花費 ${level.cost} 分。挑戰失敗分數不退還，成功才能解鎖「${level.badgeName}」徽章。`
         : `這關需要 ${level.cost} 分，你目前只有 ${points} 分，分數不夠喔！`),
-      e("div",{className:"btnRow"},
-        e("button",{className:"btn gh",onClick:onCancel},"取消"),
-        enough && e("button",{className:"btn gold",onClick:onConfirm},"確定挑戰"))));
+      e("p", {style: {fontSize: 12.5, color: "var(--soft)"}}, level.desc),
+      e("div", {className: "btnRow"},
+        e("button", {className: "btn gh", disabled: busy, onClick: onCancel}, "取消"),
+        enough && e("button", {className: "btn gold", disabled: busy, onClick: onConfirm}, busy ? "出題中…" : "確定挑戰"))));
 }
 
-function MapScreen({player,setPlayer,onPlay,onBadges,onSwitch}){
-  const [confirmLevel,setConfirmLevel] = useState(null);
-  const [busy,setBusy] = useState(false);
-  const [toast,setToast] = useState(null);
+function MapScreen({player, setPlayer, onPlay, onBadges, onSwitch}) {
+  const [confirmLevel, setConfirmLevel] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const ticketRef = useRef(null);      // 同一次「確定挑戰」重送時沿用同一張挑戰券，伺服器就不會重複扣分
 
-  function statusOf(level){
-    if(player.completed.includes(level.id)) return "done";
-    const prevOk = level.id===1 || player.completed.includes(level.id-1);
-    if(!prevOk) return "locked";
-    if(player.points < level.cost) return "poor";
+  const refresh = useCallbackLite(async (quiet) => {
+    if (!quiet) setRefreshing(true);
+    try {
+      const status = await gs('gameStatus', {className: player.className, studentId: player.studentId, studentName: player.studentName});
+      setPlayer(p => playerFrom(p, status));
+    } catch (err) { if (!quiet) { setToast('更新排行榜失敗：' + err.message); } }
+    if (!quiet) setRefreshing(false);
+  });
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !busy) refresh(true); }, 40000);
+    return () => clearInterval(t);
+  }, [busy]);
+
+  function statusOf(level) {
+    if (player.completed.includes(level.id)) return "done";
+    const prevOk = level.id === 1 || player.completed.includes(level.id - 1);
+    if (!prevOk) return "locked";
+    if (player.points < level.cost) return "poor";
     return "open";
   }
 
-  async function startLevel(level){
+  async function startLevel(level) {
+    if (busy) return;
     setBusy(true);
-    try{
-      const res = await gs('gamePlay', {phase:'start', className:player.className, studentId:player.studentId, studentName:player.studentName, levelId:level.id, levelName:level.name, cost:level.cost});
-      setPlayer(p=>({...p, points: res.points}));
+    if (!ticketRef.current || ticketRef.current.levelId !== level.id) ticketRef.current = {levelId: level.id, id: newTicket()};
+    const ticket = ticketRef.current.id;
+    try {
+      const res = await gs('gamePlay', {phase: 'start', className: player.className, studentId: player.studentId, studentName: player.studentName, levelId: level.id, levelName: level.name, cost: level.cost, ticket});   // cost 只給舊版後端用；新版後端以自己的關卡表為準
+      setPlayer(p => Object.assign({}, p, {points: res.points}));
       setConfirmLevel(null);
-      onPlay(level);
-    }catch(err){
-      setToast(err.message);
-      setTimeout(()=>setToast(null),2600);
+      ticketRef.current = null;
+      onPlay(level, ticket);
+    } catch (err) {
+      if (err.net) setToast('網路不太穩，這次沒有成功送出。再按一次「確定挑戰」就好，不會重複扣分。');
+      else { setToast(err.message); setConfirmLevel(null); ticketRef.current = null; refresh(true); }
     }
     setBusy(false);
   }
 
-  return e("div",{className:"wrap"},
-    toast && e("div",{className:"overlay",onClick:()=>setToast(null)},
-      e("div",{className:"modalBox"},e("h3",null,"喔喔"),e("p",null,toast),e("div",{className:"btnRow"},e("button",{className:"btn pri",onClick:()=>setToast(null)},"了解")))),
-    confirmLevel && e(ConfirmModal,{
-      level:confirmLevel, points:player.points,
-      onCancel:()=>setConfirmLevel(null),
-      onConfirm:()=>startLevel(confirmLevel)
+  return e("div", {className: "wrap"},
+    toast && e("div", {className: "overlay", onClick: () => setToast(null)},
+      e("div", {className: "modalBox"}, e("h3", null, "喔喔"), e("p", null, toast), e("div", {className: "btnRow"}, e("button", {className: "btn pri", onClick: () => setToast(null)}, "了解")))),
+    confirmLevel && e(ConfirmModal, {
+      level: confirmLevel, points: player.points, busy,
+      onCancel: () => setConfirmLevel(null),
+      onConfirm: () => startLevel(confirmLevel)
     }),
-    e("div",{className:"topbar"},
-      e("div",null, e("div",{className:"who"},player.studentName), e("div",{className:"cls"},player.className)),
-      e("div",{className:"spring"}),
-      e("div",{className:"ptsPill"},player.points," 分"),
-      e("button",{className:"iconBtn",onClick:onBadges},"🏅 徽章牆"),
-      e("button",{className:"iconBtn",onClick:onSwitch},"↩️ 換人")),
-    e("div",{className:"trail"},
-      LEVELS.map(level=>{
+    e("div", {className: "topbar"},
+      e("div", null, e("div", {className: "who"}, player.studentName), e("div", {className: "cls"}, player.className)),
+      e("div", {className: "spring"}),
+      e("div", {className: "ptsPill"}, player.points, " 分"),
+      e("button", {className: "iconBtn", onClick: onBadges}, "🏅 徽章牆"),
+      e("button", {className: "iconBtn", onClick: onSwitch}, "↩️ 換人")),
+    e(RankBoard, {board: player.board, refreshing, onRefresh: () => refresh(false)}),
+    e("div", {className: "trail"},
+      LEVELS.map(level => {
         const st = statusOf(level);
-        const circleCls = st==='done'?'done':(st==='open'?'open':(st==='poor'?'poor':'locked'));
-        const tagText = st==='done'?'已通關':(st==='open'?'可以挑戰':(st==='poor'?`分數不足（需 ${level.cost}）`:'先過前一關'));
-        return e("div",{key:level.id,className:"node"},
-          e("div",{className:"line"}),
-          e("div",{className:`badgeCircle ${circleCls}`}, st==='done'?level.badge:level.id),
-          e("div",{className:"nodeBody"},
-            e("div",{className:"top1"}, e("span",{className:"nm"},level.name), e("span",{className:"cost"},level.cost," 分")),
-            e("div",{className:"desc"},level.desc),
-            e("span",{className:`stateTag ${circleCls}`},tagText),
-            st==='open' && e("div",{className:"playBtnRow"},
-              e("button",{className:"btn gold",disabled:busy,onClick:()=>setConfirmLevel(level)},"開始挑戰"))));
+        const circleCls = st === 'done' ? 'done' : (st === 'open' ? 'open' : (st === 'poor' ? 'poor' : 'locked'));
+        const tagText = st === 'done' ? '已通關' : (st === 'open' ? '可以挑戰' : (st === 'poor' ? `分數不足（需 ${level.cost}）` : '先過前一關'));
+        const my = (player.stats || {})[level.id];
+        return e("div", {key: level.id, className: "node"},
+          e("div", {className: "line"}),
+          e("div", {className: `badgeCircle ${circleCls}`}, st === 'done' ? level.badge : level.id),
+          e("div", {className: "nodeBody"},
+            e("div", {className: "top1"}, e("span", {className: "nm"}, level.name), e("span", {className: "cost"}, level.cost, " 分")),
+            e("div", {className: "desc"}, level.desc),
+            my && my.n > 0 && e("div", {className: "desc", style: {fontSize: 11.5}}, "你已挑戰 ", my.n, " 次", my.best ? "，最快 " + my.best + " 秒" : ""),
+            e("span", {className: `stateTag ${circleCls}`}, tagText),
+            st === 'open' && e("div", {className: "playBtnRow"},
+              e("button", {className: "btn gold", disabled: busy, onClick: () => setConfirmLevel(level)}, "開始挑戰"))));
       })));
 }
 
-function PlayScreen({level,onFinish}){
-  const Comp = LEVEL_COMPONENTS[level.type];
-  const [busy,setBusy] = useState(false);
-  async function finish(success){
-    if(busy) return; setBusy(true);
-    onFinish(level, success);
+// 小工具：每次重畫都拿到最新的函式，但 setInterval 裡呼叫的永遠是最新版
+function useCallbackLite(fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useRef((...a) => ref.current(...a)).current;
+}
+
+function PlayScreen({level, ticket, onResult, onExit}) {
+  const Comp = COMPONENTS[level.type];
+  const puzzle = useMemo(() => makePuzzle(level, ticket), [level.id, ticket]);
+  const [reported, setReported] = useState(false);
+  return e("div", {className: "wrap"},
+    e("div", {className: "playHead"}, e("span", {className: "lv"}, "第 ", level.id, " 關．", level.name), e("span", {className: "spring"})),
+    e("div", {className: "puzzleWrap"},
+      e(ErrorBoundary, {onExit},
+        e(Comp, {
+          puzzle,
+          onWin: stats => { if (!reported) { setReported(true); onResult(true, null, stats || {}); } },
+          onLose: (reason, stats) => { if (!reported) { setReported(true); onResult(false, reason || 'unknown', stats || {}); } }
+        }))));
+}
+
+// 結算：把結果送給伺服器；網路不穩會自動重試，還是失敗就讓同學按「再試一次」，結果不會弄丟
+function SettleScreen({level, ticket, outcome, player, onDone}) {
+  const [state, setState] = useState('sending');      // sending | failed
+  const [err, setErr] = useState('');
+  const running = useRef(false);
+
+  async function send() {
+    if (running.current) return;
+    running.current = true; setState('sending'); setErr('');
+    const waits = [0, 1500, 3000, 5000];
+    let lastErr = null;
+    for (let i = 0; i < waits.length; i++) {
+      if (waits[i]) await new Promise(r => setTimeout(r, waits[i]));
+      try {
+        const res = await gs('gamePlay', {
+          phase: 'finish', className: player.className, studentId: player.studentId, studentName: player.studentName,
+          levelId: level.id, levelName: level.name, badgeName: level.badgeName, ticket, success: outcome.success, reason: outcome.reason || undefined,
+          moves: outcome.stats.moves || 0, mistakes: outcome.stats.mistakes || 0
+        });
+        running.current = false;
+        // 舊版後端沒有 win／rejected 欄位：用「通關名單裡有沒有這一關」判斷
+        if (res.win === undefined) res.win = !!outcome.success && (res.completed || []).indexOf(level.id) >= 0;
+        if (res.rejected === undefined) res.rejected = false;
+        onDone(res);
+        return;
+      } catch (er) {
+        lastErr = er;
+        if (!er.net) break;               // 伺服器明確拒絕就不用重試
+      }
+    }
+    running.current = false;
+    setErr(lastErr ? lastErr.message : '未知錯誤'); setState('failed');
   }
-  return e("div",{className:"wrap"},
-    e("div",{className:"playHead"}, e("span",{className:"lv"},"第 ",level.id," 關．",level.name), e("span",{className:"spring"})),
-    e("div",{className:"puzzleWrap"}, e(Comp,{onWin:()=>finish(true), onLose:()=>finish(false)})));
+  useEffect(() => { send(); }, []);
+
+  if (state === 'sending') return e("div", {className: "wrap"}, e("div", {className: "spinnerRow"}, e("span", {className: "spin"}), "結算中，請先不要關掉畫面…"));
+  return e("div", {className: "wrap"},
+    e("div", {className: "panel"},
+      e("div", {className: "err-box"}, "結果還沒有成功送出：", err),
+      e("p", {style: {fontSize: 13.5, lineHeight: 1.7}}, outcome.success ? "你這次是過關的！請檢查網路後按「再試一次」，不要關掉這個頁面，結果才不會不見。" : "請檢查網路後按「再試一次」。"),
+      e("div", {style: {textAlign: "center", marginTop: 12}}, e("button", {className: "btn pri", onClick: send}, "再試一次"))));
 }
 
-function ResultScreen({level,success,onBack}){
-  return e("div",{className:"wrap"},
-    e("div",{className:"resultWrap"},
-      e("div",{className:"emoji"}, success ? "🎉" : "💧"),
-      e("h2",null, success ? "挑戰成功！" : "這次沒有過關"),
-      e("p",null, success ? "分數已經扣除，恭喜解鎖新徽章：" : "花費的分數不會退還，別灰心，下次再挑戰！"),
-      success && e("div",{className:"badgeShow"}, e("div",{className:"em"},level.badge), e("div",{className:"nm"},level.badgeName)),
-      e("button",{className:"btn gold",onClick:onBack},"返回地圖")));
+function ResultScreen({level, res, outcome, player, onBack}) {
+  const success = !!res.win;
+  const board = res.board;
+  const tooLate = outcome.success && res.rejected;
+  const reasonText = !success && !tooLate ? (REASONS[outcome.reason] || REASONS.unknown) : '';
+  return e("div", {className: "wrap"},
+    e("div", {className: "resultWrap"},
+      e("div", {className: "emoji"}, success ? "🎉" : "💧"),
+      e("h2", null, success ? "挑戰成功！" : "這次沒有過關"),
+      success ? e("p", null, "恭喜解鎖新徽章：")
+        : tooLate ? e("p", null, "這次的挑戰時間太久（超過 2 小時）或紀錄對不上，伺服器沒有採計。請告訴老師。")
+        : e("p", null, reasonText, "。花費的分數不會退還，別灰心，下次再挑戰！"),
+      success && e("div", {className: "badgeShow"}, e("div", {className: "em"}, level.badge), e("div", {className: "nm"}, level.badgeName)),
+      success && board && board.me.rank > 0 && e("p", {style: {fontWeight: 800, color: "var(--gold-dark)"}}, "你現在通關 ", board.me.cleared, " 關，班上第 ", board.me.rank, " 名！"),
+      e("button", {className: "btn gold", onClick: onBack}, "返回地圖")));
 }
 
-function BadgeWallScreen({player,onBack}){
-  return e("div",{className:"wrap"},
-    e("div",{className:"topbar"}, e("div",{className:"who"},player.studentName,"的徽章牆"), e("div",{className:"spring"}),
-      e("button",{className:"iconBtn",onClick:onBack},"← 回地圖")),
-    e("div",{className:"badgeGrid"},
-      LEVELS.map(level=>{
+function BadgeWallScreen({player, onBack}) {
+  return e("div", {className: "wrap"},
+    e("div", {className: "topbar"}, e("div", {className: "who"}, player.studentName, "的徽章牆"), e("div", {className: "spring"}),
+      e("button", {className: "iconBtn", onClick: onBack}, "← 回地圖")),
+    e("div", {className: "badgeGrid"},
+      LEVELS.map(level => {
         const got = player.completed.includes(level.id);
-        return e("div",{key:level.id,className:`badgeCard ${got?"got":""}`},
-          e("span",{className:"em"}, got ? level.badge : "🔒"),
-          e("div",{className:"nm"}, got ? level.badgeName : "尚未解鎖"),
-          e("div",{className:"st"}, "第",level.id,"關"));
+        return e("div", {key: level.id, className: `badgeCard ${got ? "got" : ""}`},
+          e("span", {className: "em"}, got ? level.badge : "🔒"),
+          e("div", {className: "nm"}, got ? level.badgeName : "尚未解鎖"),
+          e("div", {className: "st"}, "第", level.id, "關"));
       })));
 }
 
-function App(){
-  const [player,setPlayer] = useState(null);
-  const [screen,setScreen] = useState('map');
-  const [activeLevel,setActiveLevel] = useState(null);
-  const [lastResult,setLastResult] = useState(null);
+function App() {
+  const [player, setPlayer] = useState(null);
+  const [screen, setScreen] = useState('map');            // map | play | settle | result | badges
+  const [run, setRun] = useState(null);                   // {level, ticket}
+  const [outcome, setOutcome] = useState(null);           // {success, reason, stats}
+  const [settled, setSettled] = useState(null);           // 伺服器回傳的結算結果
 
-  if(!player) return e(LoginScreen,{onReady:setPlayer});
+  // 挑戰中或結算中，不小心關頁面／重新整理時先提醒
+  useEffect(() => {
+    if (screen !== 'play' && screen !== 'settle') return;
+    const on = ev => { ev.preventDefault(); ev.returnValue = ''; return ''; };
+    window.addEventListener('beforeunload', on);
+    return () => window.removeEventListener('beforeunload', on);
+  }, [screen]);
 
-  if(screen==='badges') return e(BadgeWallScreen,{player,onBack:()=>setScreen('map')});
+  if (!player) return e(LoginScreen, {onReady: p => { setPlayer(p); setScreen('map'); }});
+  if (screen === 'badges') return e(BadgeWallScreen, {player, onBack: () => setScreen('map')});
 
-  if(screen==='play' && activeLevel) return e(PlayScreen,{
-    level:activeLevel,
-    onFinish:(level,success)=>{
-      gs('gamePlay',{phase:'finish', className:player.className, studentId:player.studentId, studentName:player.studentName, levelId:level.id, levelName:level.name, badgeName:level.badgeName, success})
-        .then(res=>{
-          setPlayer(p=>({...p, points: res.points!=null?res.points:p.points, completed: res.completed||p.completed}));
-        })
-        .catch(()=>{})
-        .finally(()=>{ setLastResult({level,success}); setScreen('result'); });
+  if (screen === 'play' && run) return e(PlayScreen, {
+    key: run.ticket, level: run.level, ticket: run.ticket,
+    onExit: () => { setRun(null); setScreen('map'); },
+    onResult: (success, reason, stats) => { setOutcome({success, reason, stats}); setScreen('settle'); }
+  });
+
+  if (screen === 'settle' && run && outcome) return e(SettleScreen, {
+    key: run.ticket, level: run.level, ticket: run.ticket, outcome, player,
+    onDone: res => {
+      setPlayer(p => Object.assign({}, p, {
+        points: res.points != null ? res.points : p.points,
+        completed: res.completed || p.completed,
+        board: res.board || p.board
+      }));
+      setSettled(res); setScreen('result');
     }
   });
 
-  if(screen==='result' && lastResult) return e(ResultScreen,{
-    level:lastResult.level, success:lastResult.success,
-    onBack:()=>{ setActiveLevel(null); setLastResult(null); setScreen('map'); }
+  if (screen === 'result' && run && settled) return e(ResultScreen, {
+    level: run.level, res: settled, outcome, player,
+    onBack: () => {
+      setRun(null); setOutcome(null); setSettled(null); setScreen('map');
+      // 回地圖後立刻刷新（拿到最新排名與自己的統計）
+      gs('gameStatus', {className: player.className, studentId: player.studentId, studentName: player.studentName})
+        .then(status => setPlayer(p => playerFrom(p, status))).catch(() => {});
+    }
   });
 
-  return e(MapScreen,{
+  return e(MapScreen, {
     player, setPlayer,
-    onPlay:(level)=>{ setActiveLevel(level); setScreen('play'); },
-    onBadges:()=>setScreen('badges'),
-    onSwitch:()=>{ setPlayer(null); setScreen('map'); }
+    onPlay: (level, ticket) => { setRun({level, ticket}); setOutcome(null); setSettled(null); setScreen('play'); },
+    onBadges: () => setScreen('badges'),
+    onSwitch: () => { setPlayer(null); setScreen('map'); }
   });
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(e(App,null));
+ReactDOM.createRoot(document.getElementById('root')).render(e(App, null));
 </script>
 </body>
 </html>
