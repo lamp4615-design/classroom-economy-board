@@ -5,30 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>班級經濟</title>
 <style>
-  body { font-family: "微軟正黑體", sans-serif; text-align: center; padding: 60px 20px; background: #fdf6e3; }
-  h1 { color: #333; }
-  .cards { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin-top: 40px; }
+  body { font-family: "微軟正黑體", sans-serif; text-align: center; padding: 48px 20px; margin: 0; background: #fdf6e3; color: #333; }
+  h1 { margin: 0; }
+  .cards { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
   .card { background: #fff; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); padding: 32px; width: 220px; text-decoration: none; color: #333; }
-  .card:hover { box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
+  .card:hover, .card:focus-visible { box-shadow: 0 6px 20px rgba(0,0,0,0.18); }
   .card h2 { margin-top: 0; }
-  .card p { color: #666; font-size: 0.95em; }
+  .card p { color: #666; font-size: 0.95em; margin-bottom: 0; }
+  .teacher { margin-top: 64px; font-size: 0.95em; color: #766; }
+  .teacher a { display: inline-block; margin: 8px 6px 0; padding: 10px 18px; border-radius: 10px; border: 1px solid #d9cda9; color: #554; text-decoration: none; background: #fffaf0; }
+  .teacher a:hover, .teacher a:focus-visible { border-color: #998; }
 </style>
 </head>
 <body>
   <h1>班級經濟</h1>
   <div class="cards">
-    <a class="card" href="scoreboard.html">
-      <h2>班級計分板</h2>
-      <p>老師管理用</p>
-    </a>
     <a class="card" href="invest.html">
-      <h2>投資市場</h2>
-      <p>學生投資操作</p>
+      <h2>📈 投資市場</h2>
+      <p>用分數買賣，看漲跌</p>
     </a>
     <a class="card" href="game.html">
-      <h2>闖關挑戰</h2>
-      <p>學生闖關活動</p>
+      <h2>🗺️ 闖關挑戰</h2>
+      <p>花分數挑戰，收集徽章</p>
     </a>
+  </div>
+  <div class="teacher">
+    <div>老師專用</div>
+    <a href="scoreboard.html">📋 班級計分板</a>
   </div>
 </body>
 </html>

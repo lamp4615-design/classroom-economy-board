@@ -8,17 +8,21 @@
 
 ```
 classroom-economy-board/
-├─ index.html          入口頁，連到下面三個功能（全部人）
+├─ index.html          入口頁：學生的投資、闖關在上面，老師的計分板在下面
 ├─ scoreboard.html     班級計分板＋大螢幕模式（老師）
 ├─ invest.html         投資市場：K 線、均線、成交量、多標的買賣（學生）
 ├─ game.html           闖關挑戰（學生）
 ├─ docs/               說明文件
+│  ├─ daily-routine.md      老師每日流程（先看這份）
 │  ├─ scoreboard.md         計分板與大螢幕模式
 │  ├─ teacher-dashboard.md  教師後台
 │  └─ backend.md            後端設定、老師工具、常見問題
 └─ local/              ⚠ 只在老師電腦，不上 GitHub（.gitignore 排除）
    ├─ teacher.html          教師後台
    ├─ Code.gs               後端程式碼（貼進 Apps Script）
+   ├─ shared/               前後端共用的計分規則
+   ├─ tests/                自動測試與本機試用伺服器
+   ├─ game-src/             闖關遊戲原始碼
    └─ archive/              舊版檔案，只留存不再使用
 ```
 
@@ -30,9 +34,10 @@ classroom-economy-board/
 
 | 我要… | 去哪裡 | 說明 |
 | --- | --- | --- |
+| 知道每天、每週、月考、期末要做什麼 | — | [老師每日流程](docs/daily-routine.md) |
 | 上課計分、管理學生 | `scoreboard.html` | [計分板與大螢幕模式](docs/scoreboard.md) |
 | 讓學生自己投資 | 把 `invest.html` 網址給學生 | 見下方「投資市場」 |
-| 看誰需要關心、輔導配對、登記月考 | 用瀏覽器開 `local/teacher.html` | [教師後台](docs/teacher-dashboard.md) |
+| 看誰需要關心、輔導配對、登記月考、印家長報告、學期結算、還原備份 | 用瀏覽器開 `local/teacher.html` | [教師後台](docs/teacher-dashboard.md) |
 | 第一次設定或更新後端 | 把 `local/Code.gs` 貼進 Apps Script | [後端設定](docs/backend.md) |
 
 ## 投資市場
@@ -61,5 +66,6 @@ classroom-economy-board/
 ## 改程式時要一起改的地方
 
 - **判讀規則**（誰是「需關心／留意」）：`local/teacher.html` 的 `judge()` 和 `local/Code.gs` 的 `judgeStudent_`／`classContext_` 要一致，每週摘要信與每日狀態紀錄用的是後端那份。
+- **計分規則**（加扣分、月考、借還款、復原）：只改 `local/shared/ops.js`，再執行 `python local/shared/embed.py` 寫進 `scoreboard.html` 和 `Code.gs`。
 - **存取金鑰**：各頁面的 `API_KEY` 必須和 Apps Script 指令碼屬性 `CE_API_KEY` 完全一致。
 - **後端改完**一定要在 Apps Script 重新部署「新版本」，網頁才會用到新程式。

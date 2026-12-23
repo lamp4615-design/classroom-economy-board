@@ -189,6 +189,46 @@ body.kiosk-on.pad-on .overlay{padding-bottom:318px;}
 body.kiosk-on.pad-on .modal{max-height:calc(100vh - 340px);}
 body.kiosk-on.pad-on .kiosk{padding-bottom:330px;}
 
+/* 座號、請假、分組、多選 */
+.seat{font-style:normal;font-family:var(--mono);font-size:.78em;font-weight:700;color:var(--soft);background:var(--paper);border-radius:7px;padding:2px 6px;margin-right:7px;}
+.bdg.away{background:#E3F1F5;color:#23748A;}
+.bdg.grp{background:var(--paper);color:var(--soft);font-family:var(--cjk);}
+.card.isaway{opacity:.62;}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;}
+.bbtns{display:flex;gap:8px;flex-wrap:wrap;}
+.attend{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:9px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:14px;}
+.away{background:#E3F1F5;color:#23748A;border-radius:20px;padding:3px 6px 3px 10px;font-size:13px;font-weight:700;}
+.away button,.tagx button{border:0;background:transparent;color:inherit;font-size:13px;cursor:pointer;padding:2px 6px;}
+.bfind{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.bfind .inp{width:auto;flex:1 1 140px;max-width:230px;padding:8px 12px;font-size:14px;}
+.batch{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:8px 14px;background:var(--gold-s);border-radius:12px;font-size:14px;}
+.batch .btn{padding:6px 12px;font-size:13px;}
+.selbar{position:sticky;top:0;z-index:20;display:flex;flex-direction:column;gap:10px;margin-top:10px;padding:12px 14px;background:var(--indigo-s);border:1px solid var(--indigo);border-radius:12px;}
+.selbar .chips{align-items:center;}
+@media(max-width:600px){.selbar{max-height:46vh;overflow:auto;}.selbar .btn{padding:8px 12px;}}
+.chip:disabled{opacity:.45;cursor:not-allowed;}
+.chip.sel{background:var(--ink);color:#fff;border-color:var(--ink);}
+.pickgrid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));}
+.card.pick{font-family:var(--cjk);color:var(--ink);text-align:left;cursor:pointer;}
+.card.pick .nm{cursor:pointer;text-decoration:none;}
+.card.pick .pts{font-size:20px;}
+.card.pick .badges{min-height:20px;}
+.card.pick.on{border-color:var(--indigo);background:var(--indigo-s);box-shadow:0 0 0 2px var(--indigo);opacity:1;}
+.cbtns{display:flex;flex-wrap:wrap;gap:6px;}
+.cbtns .qbtn{padding:7px 10px;}
+.check{display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:8px;}
+.crow2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:14px;}
+.crow2 .check{margin-top:0;}
+.tagx{background:var(--paper);border-radius:20px;padding:6px 6px 6px 13px;font-size:13px;font-weight:600;}
+.glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 14px;}
+.glist label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;}
+.glist .inp{width:104px;padding:5px 8px;font-size:13px;}
+.hrow .ht{font-family:var(--mono);font-size:11px;color:var(--soft);width:72px;flex:none;padding-top:2px;}
+.hrow.off span{text-decoration:line-through;opacity:.55;}
+.hrow.off .note{text-decoration:none;}
+.kleave{display:block;font-size:18px;color:#23748A;margin-top:8px;}
+.mini:disabled{opacity:.4;cursor:default;text-decoration:none;}
+
 /* Loan partial */
 .loan-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;}
 .loan-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);}
@@ -277,18 +317,24 @@ function totalAssetValue(s, prices) {
 }
 
 // ===== API Bridge (fetch to Apps Script) =====
-async function gs(action, payload) {
+async function gs(action, payload, timeoutMs = 60000) {
   if (!SCRIPT_URL) throw new Error('SCRIPT_URL 尚未設定');
   const body = {action, key: API_KEY};
   if (action === 'saveData') body.data = payload;
   else if (payload !== undefined) body.payload = payload;
-  const resp = await fetch(SCRIPT_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain'},
-    body: JSON.stringify(body),
-    redirect: 'follow'
-  });
-  const text = await resp.text();
+  // 網路卡住時不能一直等：逾時就當作失敗，讓外層重送（每筆操作有代號，重送不會重複加分）
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+  let text;
+  try {
+    const resp = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain'},
+      body: JSON.stringify(body),
+      redirect: 'follow',
+      signal: ctl.signal
+    });
+    text = await resp.text();
+  } finally { clearTimeout(timer); }
   // 注意：解析與錯誤判斷要分開。舊版把 throw 寫在 try 裡，
   // 後端回 {ok:false,error:...} 時會被自己的 catch 接走，變成「靜默成功」。
   let json;
@@ -319,48 +365,528 @@ async function investCall(action, payload, tries = 3) {
 }
 
 const HAS_GS = !!SCRIPT_URL;
-const LS_CACHE = "ce.cache.v1";
+const LS_CACHE = "ce.cache.v1";        // 雲端資料最後一次的樣子（離線時顯示用）
+const LS_QUEUE = "ce.queue.v1.";       // 還沒送到雲端的操作（每個分頁一份，重新開啟時會接手送出）
+const LS_ACTIVE = "ce.active.v1";      // 這台裝置正在看哪一班（各裝置自己記，不互相影響）
+const LS_SORT = "ce.sort.v1";
+const LS_TEACHER = "ce.teacherPage.v1"; // 教師後台網址裡的亂碼：從後台按「開啟計分板」過來時才會記在這台裝置，不寫在公開的程式裡
 const lsGet = k => {try{return localStorage.getItem(k);}catch(e){return null;}};
 const lsSet = (k,v) => {try{localStorage.setItem(k,v);}catch(e){}};
+const lsDel = k => {try{localStorage.removeItem(k);}catch(e){}};
+try{const m=/^#teacher=([0-9a-f]{32})$/.exec(location.hash);if(m){lsSet(LS_TEACHER,m[1]);history.replaceState(null,"",location.pathname+location.search);}}catch(e){}
+const teacherUrl = () => {const t=lsGet(LS_TEACHER);return t&&/^[0-9a-f]{32}$/.test(t)?SCRIPT_URL+"?page="+t:"";};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 全形數字也收；空白不是 0，是「還沒填」
+const parseNum = v => {const t=String(v==null?"":v).normalize("NFKC").replace(/,/g,"").replace("−","-").trim();return t===""?NaN:Number(t);};
+// 一律用台灣日期。toISOString() 是格林威治時間，早上 8 點前會變成前一天
+const localDate = (d=new Date()) => d.toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
+const whenText = t => {const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+const groupName = g => /^\d+$/.test(g) ? `第 ${g} 組` : g;
+const seatNo = s => {const n=parseNum(s.seatNumber);return Number.isFinite(n)?n:Infinity;};
+const bySeat = list => list.map((s,i)=>({s,i})).sort((a,b)=>{const x=seatNo(a.s),y=seatNo(b.s);return x===y?a.i-b.i:x-y;}).map(x=>x.s);
+const isUnknownAction = e => /unknown action/.test((e&&e.message)||"");
+const cleanErr = e => String((e&&e.message)||e||"").replace(/^Error:\s*/,"");
+const OLD_BACKEND = "後端還是舊版，這個功能要等新版 Code.gs 部署之後才能用";
 
-const DEFAULT_SETTINGS = {
-  answer:1, workbook:3, help:2, forget:-2,
-  items:["紅筆","課本","習作","練習簿","聯絡簿"],
-  bands:[{min:90,pts:5},{min:80,pts:3},{min:70,pts:1}],
-  tutor:{base:3,threshold:10,perPoint:0.5},
-  loanRate:0.01,
-  kiosk:{enabled:false,pin:"",cooldown:8}
+// ============================================================
+// 計分板逐筆操作的規則（和後端 Code.gs 同一份，不要直接改這裡）
+// ============================================================
+// >>> CE-OPS（來源：local/shared/ops.js，用 python local/shared/embed.py 更新）
+// 計分板的每個動作都是一筆「操作」(op)，前端先套用在畫面上，後端再套用在真正的資料上，兩邊用同一份規則。
+// 這段同時放在 scoreboard.html 和 Code.gs：要改請改 local/shared/ops.js，再執行 python local/shared/embed.py。
+// ceApply(blob, op, now) 會直接改 blob，回傳 { ok, error?, noop?, ... }；檢查都在修改之前，失敗時 blob 不會被改到一半。
+var CE_HIST_MAX = 60;      // 每位學生保留的紀錄筆數（完整紀錄在試算表）
+var CE_OP_KEEP = 20;       // 只有最近幾筆留著操作代號（重送時用來認出「這筆已經做過」），避免資料檔變大
+var CE_EXAM_MAX = 150;
+var CE_SETTINGS_DEFAULT = {
+  answer: 1, workbook: 3, help: 2, forget: -2,
+  items: ['紅筆', '課本', '習作', '練習簿', '聯絡簿'],
+  bands: [{ min: 90, pts: 5 }, { min: 80, pts: 3 }, { min: 70, pts: 1 }],
+  tutor: { base: 3, threshold: 10, perPoint: 0.5 },
+  loanRate: 0.01,
+  kiosk: { enabled: false, pin: '', cooldown: 8 },
+  custom: [],                     // 老師自訂的加扣分項目 [{ id, label, delta, kiosk }]
+  rankMode: 'all', rankTop: 5,    // 排行榜：all 全班身價／top 只列前幾名／week 近 7 天表現／group 小組
+  hidePoints: false               // 大螢幕名字牌、總覽、排行榜不顯示個人分數與欠款
 };
-const newStudent = (name,extra) => {
-  const x = (extra && typeof extra === "object") ? extra : {};
-  return {id:uid(),name,
-    seatNumber:x.seatNumber||"", studentNumber:x.studentNumber||"", gender:x.gender||"",
-    points:0,eth:0,costBasis:0,holdings:{},loans:[],
-    examTarget:80,examTargetSetAt:null,examGraded:false,
-    history:[],gameProgress:{completed:[]}};
+var CE_RANK_MODES = ['all', 'top', 'week', 'group'];
+var CE_LEAVE_KINDS = ['事假', '病假', '公假', '其他'];
+var CE_LEAVE_MAX = 60;
+// 數字設定的合理範圍：超出範圍的修改不收
+var CE_SETTINGS_RANGE = {
+  answer: [0, 100], workbook: [0, 100], help: [0, 100], forget: [-100, 0], loanRate: [0, 0.2], rankTop: [1, 50],
+  tutor: { base: [0, 100], threshold: [0, 100], perPoint: [0, 20] },
+  kiosk: { cooldown: [0, 600] }
 };
+
+function ceIsNum(v) { return typeof v === 'number' && isFinite(v); }
+function ceR1(x) { return Math.round(x * 10) / 10; }
+function ceNp(x) { var v = ceR1(x); return v % 1 === 0 ? String(v) : v.toFixed(1); }
+
+/** 把壞掉的設定（空白、不是數字）換回預設值；好的設定原樣保留。 */
+function ceCleanSettings(raw) {
+  var st = {}, src = raw || {}, D = CE_SETTINGS_DEFAULT, R = CE_SETTINGS_RANGE;
+  Object.keys(D).forEach(function (k) { st[k] = D[k]; });
+  Object.keys(src).forEach(function (k) { st[k] = src[k]; });
+  Object.keys(R).forEach(function (k) {
+    if (Array.isArray(R[k])) { if (!ceIsNum(st[k])) st[k] = D[k]; return; }
+    var g = {}, sg = (src[k] && typeof src[k] === 'object') ? src[k] : {};
+    Object.keys(D[k]).forEach(function (f) { g[f] = D[k][f]; });
+    Object.keys(sg).forEach(function (f) { g[f] = sg[f]; });
+    Object.keys(R[k]).forEach(function (f) { if (!ceIsNum(g[f])) g[f] = D[k][f]; });
+    st[k] = g;
+  });
+  if (!Array.isArray(st.items)) st.items = D.items;
+  if (!Array.isArray(st.bands) || !st.bands.length) st.bands = D.bands;
+  if (!Array.isArray(st.custom)) st.custom = [];
+  if (CE_RANK_MODES.indexOf(st.rankMode) < 0) st.rankMode = D.rankMode;
+  st.hidePoints = !!st.hidePoints;
+  return st;
+}
+/** 清單類設定的檢查：回傳整理好的值，不合理就丟出錯誤。 */
+function ceListSetting_(k, v) {
+  if (k === 'rankMode') { if (CE_RANK_MODES.indexOf(v) < 0) throw new Error('不認得的排行榜顯示方式'); return v; }
+  if (k === 'hidePoints') return !!v;
+  if (!Array.isArray(v)) throw new Error('設定格式不正確，沒有儲存');
+  if (k === 'items') {
+    var items = [];
+    v.forEach(function (x) { x = String(x == null ? '' : x).trim().slice(0, 12); if (x && items.indexOf(x) < 0) items.push(x); });
+    if (!items.length || items.length > 20) throw new Error('用具清單要有 1～20 樣');
+    return items;
+  }
+  if (k === 'bands') {
+    var bands = v.map(function (b) { return { min: b && b.min, pts: b && b.pts }; });
+    if (!bands.length || bands.length > 10 || bands.some(function (b) { return !ceIsNum(b.min) || b.min < 0 || b.min > 100 || !ceIsNum(b.pts) || b.pts < 0 || b.pts > 100; })) throw new Error('月考級距的數字不在合理範圍，沒有儲存');
+    return bands.sort(function (a, b) { return b.min - a.min; });
+  }
+  if (k === 'custom') {
+    if (v.length > 12) throw new Error('自訂項目最多 12 個');
+    return v.map(function (c) {
+      var label = String((c && c.label) || '').trim().slice(0, 12);
+      if (!label || !c.id) throw new Error('請輸入項目名稱');
+      if (!ceIsNum(c.delta) || !c.delta || Math.abs(c.delta) > 100) throw new Error('「' + label + '」的分數要在 -100～100 之間，而且不能是 0');
+      return { id: String(c.id), label: label, delta: c.delta, kiosk: !!c.kiosk };
+    });
+  }
+  throw new Error('不認得的設定：' + k);
+}
+/** 自訂項目寫進紀錄的名稱：加分歸「表現加分」、扣分歸「提醒扣分」（後端 categorize_ 用開頭判斷）。 */
+function ceCustomLabel(c) { return (c.delta > 0 ? '表現：' : '提醒：') + c.label; }
+
+function ceFindStudent(blob, sid) {
+  var out = null;
+  Object.keys(blob.classes || {}).forEach(function (cid) {
+    (blob.classes[cid].students || []).forEach(function (s) { if (s && s.id === sid) out = { c: blob.classes[cid], s: s }; });
+  });
+  return out;
+}
+
+function ceExamBonus(actual, target, bands) {
+  if (actual < target) return { ok: false, pts: 0 };
+  // 達標後的加分看「自己設定的目標」落在哪個級距，不是看實際考幾分
+  for (var i = 0; i < bands.length; i++) if (target >= bands[i].min) return { ok: true, pts: bands[i].pts };
+  return { ok: true, pts: 0 };
+}
+function ceLoanOwed(loan, rate, at) { return loan.principal * Math.pow(1 + rate, Math.max(0, at - loan.start) / 86400000); }
+
+/** 紀錄的種類，決定能不能復原、怎麼復原。 */
+function ceKind(label) {
+  var s = String(label || '');
+  if (s.indexOf('復原：') === 0) return 'undo';
+  if (/^買入.*（投入/.test(s) || /^賣出.*（損益/.test(s)) return 'trade';
+  if (s.indexOf('闖關遊戲') === 0) return 'game';
+  if (/^借貸 \+/.test(s)) return 'borrow';
+  if (/^(部分)?還款 −/.test(s)) return 'repay';
+  if (/^月考(達標|未達標)（目標/.test(s)) return 'exam';
+  if (s.indexOf('設定月考目標') === 0) return 'target';
+  return 'plain';
+}
+
+/** 哪些紀錄已經被復原了：回傳和 history 對齊的 true／undefined。history[0] 是最新的一筆。 */
+function ceCancelled(h) {
+  var c = [], i, j;
+  for (i = 0; i < h.length; i++) {
+    if (c[i] || ceKind(h[i].label) !== 'undo') continue;
+    var base = String(h[i].label).slice(3);
+    for (j = i + 1; j < h.length; j++) {
+      if (c[j] || h[j].label !== base) continue;
+      // 新紀錄的 u 直接指明復原哪一筆；舊紀錄只能用「同名、分數相反」去對
+      if (h[i].u ? h[j].t === h[i].u : Math.abs((h[j].delta || 0) + (h[i].delta || 0)) < 0.06) { c[j] = true; break; }
+    }
+  }
+  return c;
+}
+function ceUndoable(e, cancelled) {
+  if (cancelled) return false;
+  var k = ceKind(e.label);
+  if (k === 'undo' || k === 'trade' || k === 'game') return false;
+  if (k === 'target') return !!e.prev;
+  if (k === 'exam') return true;
+  return !!e.delta;
+}
+/** 「復原」按鈕要復原的那一筆（最近一筆可以復原、還沒復原過的）；沒有則 -1。 */
+function ceUndoIndex(h) {
+  var c = ceCancelled(h || []);
+  for (var i = 0; i < (h || []).length; i++) if (ceUndoable(h[i], c[i])) return i;
+  return -1;
+}
+/** 這次月考的登記紀錄在 history 的位置；還沒登記或已經擠出 60 筆之外則 -1。 */
+function ceExamIndex(c, s) {
+  if (!s.examGraded) return -1;
+  var h = s.history || [], x = ceCancelled(h), since = Math.max(s.examTargetSetAt || 0, c.examRoundAt || 0);
+  for (var i = 0; i < h.length; i++) if (!x[i] && ceKind(h[i].label) === 'exam' && h[i].t >= since) return i;
+  return -1;
+}
+function ceExamActual(label) { var m = String(label || '').match(/實際(-?[\d.]+)/); return m ? Number(m[1]) : null; }
+
+/** 紀錄時間：用操作發生的時間，但一定比這位學生上一筆晚（試算表同步只抓「比上次新」的紀錄）。 */
+function ceStamp(s, t, now) {
+  var newest = 0;
+  (s.history || []).forEach(function (h) { if (h && ceIsNum(h.t) && h.t > newest) newest = h.t; });
+  var x = ceIsNum(t) ? Math.min(t, now) : now;
+  return x > newest ? x : newest + 1;
+}
+function ceLog(s, entry) {
+  var h = [entry].concat(s.history || []).slice(0, CE_HIST_MAX);
+  for (var i = CE_OP_KEEP; i < h.length; i++) if (h[i].op) { var e = {}; Object.keys(h[i]).forEach(function (k) { if (k !== 'op') e[k] = h[i][k]; }); h[i] = e; }
+  s.history = h;
+}
+function ceSeen(s, id) { return (s.history || []).some(function (h) { return h && h.op === id; }); }
+function ceMove(s, delta) { s.points = ceR1((ceIsNum(s.points) ? s.points : 0) + delta); }
+
+function ceApply(blob, op, now) {
+  try { return ceApply_(blob, op || {}, ceIsNum(now) ? now : Date.now()); }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+}
+
+function ceApply_(blob, op, now) {
+  if (typeof op.id !== 'string' || op.id.length < 4 || op.id.length > 40) throw new Error('操作代號不正確');
+  if (!blob.classes) throw new Error('資料格式不正確');
+  blob.settings = ceCleanSettings(blob.settings);
+  var st = blob.settings, type = op.type, cls, name;
+
+  // ----- 班級、名單、設定 -----
+  if (type === 'classAdd' || type === 'classRen') {
+    name = String(op.name || '').trim().slice(0, 40);
+    if (!name || !op.cid) throw new Error('請輸入班級名稱');
+    cls = blob.classes[op.cid];
+    if (Object.keys(blob.classes).some(function (k) { return k !== op.cid && blob.classes[k].name === name; })) throw new Error('已經有「' + name + '」這個班級了');
+    if (type === 'classAdd') { if (cls) return { ok: true, noop: true }; blob.classes[op.cid] = { id: op.cid, name: name, students: [] }; return { ok: true }; }
+    if (!cls) throw new Error('找不到班級');
+    cls.name = name; return { ok: true };
+  }
+  if (type === 'classDel') {
+    if (!blob.classes[op.cid]) return { ok: true, noop: true };
+    if (Object.keys(blob.classes).length < 2) throw new Error('至少要留一個班級');
+    delete blob.classes[op.cid];
+    if (blob.activeId === op.cid) blob.activeId = Object.keys(blob.classes)[0];
+    return { ok: true };
+  }
+  if (type === 'settings') {
+    var patch = op.patch || {}, next = {};
+    Object.keys(patch).forEach(function (k) {
+      var R = CE_SETTINGS_RANGE[k], v = patch[k];
+      if (Array.isArray(R)) {
+        if (!ceIsNum(v) || v < R[0] || v > R[1]) throw new Error('設定的數字不在合理範圍，沒有儲存');
+        next[k] = v;
+      } else if (R) {
+        var g = {};
+        Object.keys(st[k]).forEach(function (f) { g[f] = st[k][f]; });
+        Object.keys(v || {}).forEach(function (f) {
+          if (R[f] && (!ceIsNum(v[f]) || v[f] < R[f][0] || v[f] > R[f][1])) throw new Error('設定的數字不在合理範圍，沒有儲存');
+          g[f] = v[f];
+        });
+        next[k] = g;
+      } else next[k] = ceListSetting_(k, v);
+    });
+    Object.keys(next).forEach(function (k) { st[k] = next[k]; });
+    return { ok: true };
+  }
+  if (type === 'stuAdd') {
+    var ns = op.student || {};
+    name = String(ns.name || '').trim().slice(0, 40);
+    if (!name || !ns.id) throw new Error('請輸入學生姓名');
+    if (ceFindStudent(blob, ns.id)) return { ok: true, noop: true };
+    if (!blob.classes[op.cid]) throw new Error('找不到班級');
+    blob.classes[op.cid].students = (blob.classes[op.cid].students || []).concat([{
+      id: String(ns.id), name: name, seatNumber: String(ns.seatNumber || ''), studentNumber: String(ns.studentNumber || ''), gender: String(ns.gender || ''),
+      points: 0, eth: 0, costBasis: 0, holdings: {}, loans: [], examTarget: 80, examTargetSetAt: null, examGraded: false,
+      history: [], gameProgress: { completed: [] }
+    }]);
+    return { ok: true };
+  }
+  if (type === 'examNew') {
+    cls = blob.classes[op.cid];
+    if (!cls) throw new Error('找不到班級');
+    if (cls.examRoundId === op.id) return { ok: true, noop: true };
+    var rt = ceIsNum(op.t) ? Math.min(op.t, now) : now, reset = 0;
+    (cls.students || []).forEach(function (x) {
+      if ((x.examTargetSetAt || 0) > rt) return;      // 這位在按下之後已經設了新目標，不要洗掉
+      if (x.examTargetSetAt || x.examGraded) reset++;
+      x.examTarget = 80; x.examTargetSetAt = null; x.examGraded = false; delete x.examResult;
+    });
+    cls.examRoundAt = rt; cls.examRoundId = op.id;
+    return { ok: true, n: reset };
+  }
+  if (type === 'targetAll') {
+    cls = blob.classes[op.cid];
+    if (!cls) throw new Error('找不到班級');
+    if (!ceIsNum(op.target) || op.target < 0 || op.target > 100) throw new Error('目標分數要在 0～100 之間');
+    if ((cls.students || []).some(function (x) { return ceSeen(x, op.id); })) return { ok: true, noop: true };
+    var n = 0;
+    (cls.students || []).forEach(function (x) {
+      if (x.examGraded || (op.onlyUnset && x.examTargetSetAt)) return;
+      n++; ceSetTarget_(x, op, now, '設定月考目標：' + op.target + '分（全班統一設定）');
+    });
+    return { ok: true, n: n };
+  }
+
+  if (type === 'groupSet') {      // 分組：map = { 學生ID: 組名 }，空白代表不分組
+    var map = op.map || {}, moved = 0;
+    Object.keys(map).forEach(function (id) {
+      var g = ceFindStudent(blob, id);
+      if (g) { g.s.group = String(map[id] == null ? '' : map[id]).trim().slice(0, 10); moved++; }
+    });
+    return { ok: true, n: moved };
+  }
+  if (type === 'scoreMany') {     // 全班／多選加扣分：同一個操作代號，之後可以整批復原
+    if (!ceIsNum(op.delta) || !op.delta) throw new Error('分數不是數字，沒有加減分');
+    var ml = String(op.label || '').trim().slice(0, 200) || '手動調整', done = 0, dup = 0;
+    (op.sids || []).forEach(function (id) {
+      var m = ceFindStudent(blob, id);
+      if (!m) return;
+      if (ceSeen(m.s, op.id)) { dup++; return; }
+      var mt = ceStamp(m.s, op.t, now);
+      ceMove(m.s, op.delta);
+      ceLog(m.s, { t: mt, label: ml, delta: op.delta, op: op.id });
+      done++;
+    });
+    if (!done && !dup) throw new Error('沒有選到學生');
+    return { ok: true, n: done, noop: !done };
+  }
+  if (type === 'undoMany') {
+    var back = 0, again = 0;
+    (op.sids || []).forEach(function (id) {
+      var u = ceFindStudent(blob, id);
+      if (!u) return;
+      if (ceSeen(u.s, op.id)) { again++; return; }
+      var uh = u.s.history || [], uc = ceCancelled(uh);
+      for (var ui = 0; ui < uh.length; ui++) {
+        if (uh[ui].op !== op.refOp) continue;
+        if (!uc[ui]) { ceUndo_(u.c, u.s, { id: op.id, ref: { op: op.refOp } }, ceStamp(u.s, op.t, now)); back++; }
+        break;
+      }
+    });
+    if (!back && !again) throw new Error('這一批已經復原過了');
+    return { ok: true, n: back, noop: !back };
+  }
+
+  // ----- 以下都是針對一位學生 -----
+  var hit = ceFindStudent(blob, op.sid);
+  if (type === 'stuDel') {
+    if (!hit) return { ok: true, noop: true };
+    hit.c.students = hit.c.students.filter(function (x) { return x.id !== op.sid; });
+    return { ok: true };
+  }
+  if (!hit) throw new Error('找不到這位學生（可能已經被移除）');
+  var s = hit.s;
+  if (type === 'stuEdit') {
+    var p = op.patch || {};
+    if (p.name !== undefined && !String(p.name).trim()) throw new Error('請輸入學生姓名');
+    ['name', 'seatNumber', 'studentNumber', 'gender', 'group'].forEach(function (k) { if (p[k] !== undefined) s[k] = String(p[k]).trim().slice(0, 40); });
+    return { ok: true };
+  }
+  if (type === 'leave') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(op.date || ''))) throw new Error('請選擇請假日期');
+    if (!op.leaveId) throw new Error('請假資料不完整');
+    var lv = { id: op.leaveId, date: op.date, kind: CE_LEAVE_KINDS.indexOf(op.kind) >= 0 ? op.kind : '其他', note: String(op.note || '').trim().slice(0, 100) };
+    if ((s.leaves || []).some(function (x) { return x.id === lv.id; })) return { ok: true, noop: true };
+    var had = (s.leaves || []).filter(function (x) { return x.date === lv.date; }).length > 0;      // 同一天重複登記＝修改
+    s.leaves = [lv].concat((s.leaves || []).filter(function (x) { return x.date !== lv.date; })).slice(0, CE_LEAVE_MAX);
+    return { ok: true, leave: lv, replaced: had };
+  }
+  if (type === 'leaveCancel') {
+    var lo = (s.leaves || []).filter(function (x) { return x.id === op.leaveId; })[0];
+    if (!lo) return { ok: true, noop: true };
+    s.leaves = s.leaves.filter(function (x) { return x !== lo; });
+    return { ok: true, leave: lo };
+  }
+  if (ceSeen(s, op.id)) return { ok: true, noop: true };      // 網路不穩重送：這筆已經做過
+  var t = ceStamp(s, op.t, now);
+
+  if (type === 'score') {
+    if (!ceIsNum(op.delta)) throw new Error('分數不是數字，沒有加減分');
+    var label = String(op.label || '').trim().slice(0, 200) || '手動調整';
+    ceMove(s, op.delta);
+    ceLog(s, { t: t, label: label, delta: op.delta, op: op.id });
+    return { ok: true };
+  }
+  if (type === 'target') {
+    if (!ceIsNum(op.target) || op.target < 0 || op.target > 100) throw new Error('目標分數要在 0～100 之間');
+    if (s.examGraded && !op.restart) throw new Error('這次月考已經登記成績了，新的月考要請老師先按「開始新的月考」');
+    ceSetTarget_(s, op, now, '設定月考目標：' + op.target + '分');
+    return { ok: true };
+  }
+  if (type === 'exam') {
+    if (!ceIsNum(op.actual) || op.actual < 0 || op.actual > CE_EXAM_MAX) throw new Error('成績要在 0～' + CE_EXAM_MAX + ' 之間');
+    var target = ceIsNum(s.examTarget) ? s.examTarget : 80, old = null;
+    if (s.examGraded) {
+      if (!op.correct) throw new Error('這次月考成績已經登記過囉');
+      var xi = ceExamIndex(hit.c, s);
+      if (xi >= 0) old = { t: s.history[xi].t, label: s.history[xi].label, pts: s.history[xi].delta || 0 };
+      else if (s.examResult) old = { t: s.examResult.t, label: s.examResult.label, pts: s.examResult.pts || 0 };
+      else throw new Error('找不到這次月考原本的登記紀錄，請改用手動加減分調整');
+      if (ceExamActual(old.label) === op.actual) return { ok: true, noop: true, same: true, actual: op.actual };
+    }
+    var res = ceExamBonus(op.actual, target, st.bands);
+    if (old) {      // 更正：先沖掉原本那筆，再記新的，所以只會補差額
+      ceMove(s, -old.pts);
+      ceLog(s, { t: t, label: '復原：' + old.label, delta: 0 - old.pts, u: old.t, op: op.id + ':r' });
+      t++;
+    }
+    var xl = (res.ok ? '月考達標（目標' : '月考未達標（目標') + target + '／實際' + op.actual + '）';
+    ceMove(s, res.pts);
+    ceLog(s, { t: t, label: xl, delta: res.pts, op: op.id });
+    s.examGraded = true;
+    s.examResult = { t: t, label: xl, pts: res.pts, target: target, actual: op.actual };
+    return { ok: true, achieved: res.ok, pts: res.pts, oldPts: old ? old.pts : 0, corrected: !!old, label: xl, target: target, actual: op.actual };
+  }
+  if (type === 'borrow') {
+    if (!ceIsNum(op.amount) || !(op.amount > 0) || !op.loanId) throw new Error('借入分數不正確');
+    ceMove(s, op.amount);
+    s.loans = (s.loans || []).concat([{ id: op.loanId, principal: op.amount, start: t }]);
+    ceLog(s, { t: t, label: '借貸 +' + ceNp(op.amount) + '（日息' + (st.loanRate * 100).toFixed(1) + '%複利）', delta: op.amount, op: op.id, loan: op.loanId });
+    return { ok: true };
+  }
+  if (type === 'repay') {
+    var loan = (s.loans || []).filter(function (l) { return l.id === op.loanId; })[0];
+    if (!loan) throw new Error('這筆借款已經還清了');
+    var full = op.amount === null || op.amount === undefined;
+    if (!full && (!ceIsNum(op.amount) || !(op.amount > 0))) throw new Error('還款分數不正確');
+    var owed = ceLoanOwed(loan, st.loanRate, t);
+    if (!full && op.amount >= owed - 0.001) full = true;
+    var paid = full ? owed : op.amount, before = { id: loan.id, principal: loan.principal, start: loan.start };
+    ceMove(s, -paid);
+    s.loans = full ? s.loans.filter(function (l) { return l.id !== loan.id; })
+      : s.loans.map(function (l) { return l.id === loan.id ? { id: loan.id, principal: owed - paid, start: t } : l; });
+    ceLog(s, { t: t, label: full ? '還款 −' + ceNp(paid) + '（利息' + ceNp(owed - loan.principal) + '）' : '部分還款 −' + ceNp(paid) + '（剩餘' + ceNp(owed - paid) + '）',
+      delta: 0 - ceR1(paid), op: op.id, lb: before });
+    return { ok: true, full: full, paid: paid, left: full ? 0 : owed - paid };
+  }
+  if (type === 'undo') return ceUndo_(hit.c, s, op, t);
+  throw new Error('不認得的操作：' + type);
+}
+
+/** 某一天請假的紀錄（沒有則 null）。 */
+function ceLeaveOn(s, date) { return (s.leaves || []).filter(function (x) { return x.date === date; })[0] || null; }
+
+/** 近幾天老師給的表現加分（答題、習作、助人、輔導、自訂加分…），扣掉已復原的；不含投資、借貸、闖關、月考。 */
+function ceRecentPraise(s, since) {
+  var h = s.history || [], c = ceCancelled(h), sum = 0;
+  h.forEach(function (e, i) { if (!c[i] && e.t >= since && e.delta > 0 && ceKind(e.label) === 'plain') sum += e.delta; });
+  return ceR1(sum);
+}
+
+function ceSetTarget_(s, op, now, label) {
+  var t = ceStamp(s, op.t, now);
+  ceLog(s, { t: t, label: label, delta: 0, op: op.id,
+    prev: { target: s.examTarget === undefined ? null : s.examTarget, setAt: s.examTargetSetAt || null, graded: !!s.examGraded, result: s.examResult || null } });
+  s.examTarget = op.target; s.examTargetSetAt = t; s.examGraded = false; delete s.examResult;
+}
+
+function ceUndo_(c, s, op, t) {
+  var h = s.history || [], ref = op.ref || {}, i = -1, k;
+  for (k = 0; k < h.length && i < 0; k++) if (ref.op ? h[k].op === ref.op : (h[k].t === ref.t && h[k].label === ref.label)) i = k;
+  for (k = 0; k < h.length && i < 0; k++) if (h[k].t === ref.t && h[k].label === ref.label) i = k;
+  if (i < 0) throw new Error('找不到要復原的那筆紀錄');
+  var e = h[i], kind = ceKind(e.label);
+  if (kind === 'trade' || kind === 'game') throw new Error('投資和闖關的紀錄不能復原，要補分請用手動加減分');
+  if (ceCancelled(h)[i]) throw new Error('這筆已經復原過了');
+  if (!ceUndoable(e, false)) throw new Error('這筆紀錄不能復原');
+
+  var loans = s.loans || [];
+  if (kind === 'borrow') {
+    var ln = loans.filter(function (l) {
+      return e.loan ? l.id === e.loan && l.start === e.t : (l.principal === e.delta && Math.abs(l.start - e.t) < 2000);
+    })[0];
+    if (!ln) throw new Error('這筆借款已經還過了，請先復原還款');
+    s.loans = loans.filter(function (l) { return l !== ln; });
+  } else if (kind === 'repay') {
+    if (!e.lb) throw new Error('這是舊的還款紀錄，沒有留下借款明細，請改用手動加減分');
+    var cur = loans.filter(function (l) { return l.id === e.lb.id; })[0];
+    if (cur && cur.start !== e.t) throw new Error('請先復原後面那筆還款');
+    if (!cur && String(e.label).indexOf('部分') === 0) throw new Error('請先復原後面那筆還款');
+    s.loans = loans.filter(function (l) { return l.id !== e.lb.id; }).concat([{ id: e.lb.id, principal: e.lb.principal, start: e.lb.start }]);
+  } else if (kind === 'exam') {
+    if (ceExamIndex(c, s) === i) { s.examGraded = false; delete s.examResult; }
+  } else if (kind === 'target') {
+    if (s.examTargetSetAt !== e.t || s.examGraded) throw new Error('已經登記成績或改過目標，不能復原這筆');
+    s.examTarget = e.prev.target === null ? 80 : e.prev.target; s.examTargetSetAt = e.prev.setAt; s.examGraded = e.prev.graded;
+    if (e.prev.result) s.examResult = e.prev.result; else delete s.examResult;
+  }
+  ceMove(s, 0 - (e.delta || 0));
+  ceLog(s, { t: t, label: '復原：' + e.label, delta: 0 - (e.delta || 0), u: e.t, op: op.id });
+  return { ok: true, label: e.label, delta: 0 - (e.delta || 0) };
+}
+// <<< CE-OPS
+
 const newClass = (name,students=[]) => ({id:uid(),name,students});
 function defaultBlob(){
   const jia=newClass("五年甲班"),yi=newClass("五年乙班");
-  return {classes:{[jia.id]:jia,[yi.id]:yi},activeId:jia.id,settings:DEFAULT_SETTINGS};
+  return {classes:{[jia.id]:jia,[yi.id]:yi},activeId:jia.id,settings:ceCleanSettings({})};
 }
-function tutorBonus(imp,t){if(imp<=t.threshold) return 0;return r1(t.base+(imp-t.threshold)*t.perPoint);}
-function examBonus(actual,target,bands){
-  if(actual<target) return {ok:false,pts:0};
-  // 達標後的加分，看「自己設定的目標」落在哪個級距，不是看實際考幾分——
-  // 不然設低目標、意外考高分的人會拿到比設高目標的人還多的加分，鼓勵亂設目標。
-  for(const b of bands) if(target>=b.min) return {ok:true,pts:b.pts};
-  return {ok:true,pts:0};
-}
-function loanOwed(l,rate){const days=(nowMs()-l.start)/86400000;return l.principal*Math.pow(1+rate,days);}
-function totalOwed(s,rate){return (s.loans||[]).reduce((a,l)=>a+loanOwed(l,rate),0);}
+function totalOwed(s,rate){return (s.loans||[]).reduce((a,l)=>a+ceLoanOwed(l,rate,nowMs()),0);}
+const loanOwed = (l,rate) => ceLoanOwed(l,rate,nowMs());
 function netWorth(s,prices,rate){normalizeHoldings(s);return s.points+totalAssetValue(s,prices)-totalOwed(s,rate);}
 function classNet(c,prices,rate){return c.students.reduce((a,s)=>a+netWorth(s,prices,rate),0);}
 
-const canon = b => {
-  const aid = b.activeId && b.classes[b.activeId] ? b.activeId : Object.keys(b.classes)[0];
-  return JSON.stringify({classes:b.classes,activeId:aid,settings:{...DEFAULT_SETTINGS,...(b.settings||{})}});
-};
+// 畫面上看到的 ＝ 雲端資料 ＋ 還沒送出的操作。雲端更新時重算一次，所以剛按的分數不會被洗掉。
+function buildView(server,queue){
+  const b=server?JSON.parse(JSON.stringify(server)):{classes:{}};
+  b.settings=ceCleanSettings(b.settings);
+  queue.forEach(op=>ceApply(b,op,nowMs()));
+  Object.values(b.classes).forEach(c=>{c.students=c.students||[];c.students.forEach(s=>{s.history=s.history||[];s.loans=s.loans||[];normalizeHoldings(s);});});
+  return b;
+}
+
+// ----- 和後端溝通：新版後端用逐筆操作；後端還沒更新時，改成「先讀最新資料、套用、再存回」 -----
+let legacyUntil = 0;
+async function sendOps(ops){
+  if(nowMs()>legacyUntil){
+    try{return await gs("applyOps",{ops,sentAt:nowMs()},75000);}
+    catch(e){if(!isUnknownAction(e)) throw e;legacyUntil=nowMs()+5*60000;}
+  }
+  const raw=await gs("getData");
+  if(!raw) throw new Error("讀不到雲端資料");
+  const b=JSON.parse(raw);
+  const results=ops.map(o=>{const r=ceApply(b,o,nowMs());return {id:o.id,ok:r.ok,error:r.error};});
+  const data=JSON.stringify(b);
+  if(data!==raw) await gs("saveData",data,75000);
+  for(const o of ops.filter(x=>x.type==="leave")){
+    const hit=ceFindStudent(b,o.sid);
+    if(hit) await gs("submitLeave",{className:hit.c.name,studentId:hit.s.id,studentName:hit.s.name,leaveType:o.kind,date:o.date,note:o.note||""});
+  }
+  return {data,results};
+}
+async function fetchBlob(stamp){
+  if(nowMs()>legacyUntil){
+    try{return await gs("pollData",{stamp:stamp||""});}
+    catch(e){if(!isUnknownAction(e)) throw e;legacyUntil=nowMs()+5*60000;}
+  }
+  return {stamp:"",data:await gs("getData")};
+}
+/** 接手其他分頁或上次關掉時沒送完的操作。重複送出沒關係，後端認得操作代號。 */
+function adoptQueues(ownKey){
+  const found=[],seen=new Set();
+  try{
+    const keys=[];for(let i=0;i<localStorage.length;i++) keys.push(localStorage.key(i));
+    keys.filter(k=>k&&k.startsWith(LS_QUEUE)&&k!==ownKey).forEach(k=>{
+      try{(JSON.parse(localStorage.getItem(k))||[]).forEach(o=>{if(o&&o.id&&o.type) found.push(o);});}catch(e){}
+      localStorage.removeItem(k);
+    });
+  }catch(e){}
+  return found.sort((a,b)=>a.t-b.t).filter(o=>!seen.has(o.id)&&seen.add(o.id));
+}
 
 // ===== Modal Component =====
 function Modal({title,onClose,foot,children,lg}){
@@ -410,7 +936,7 @@ function NumPad({el,onDone}){
       e("button",{key:"done",type:"button",className:"wide done",onMouseDown:ev=>ev.preventDefault(),onPointerDown:ev=>{ev.preventDefault();onDone();}},"完成")));
 }
 
-function KioskView({students, settings, prices, rate, className, applyDelta, open, buy, sell, repay, fInvest, setFInvest, fRepay, setFRepay, fAssetId, setFAssetId, fTf, setFTf, marketData, kioskStudentId, setKioskStudentId, setKioskMode, pushToast, cooldownUntil, setCooldownUntil}){
+function KioskView({students, settings, prices, rate, className, today, syncText, setTradeId, applyDelta, open, buy, sell, repay, fInvest, setFInvest, fRepay, setFRepay, fAssetId, setFAssetId, fTf, setFTf, marketData, kioskStudentId, setKioskStudentId, setKioskMode, pushToast, cooldownUntil, setCooldownUntil}){
   const e = React.createElement;
   const [screen, setScreen] = useState('actions'); // 'actions' | 'market' | 'loan'
   const [exitPrompt, setExitPrompt] = useState(false);
@@ -424,7 +950,6 @@ function KioskView({students, settings, prices, rate, className, applyDelta, ope
   }, [cooldownUntil]);
 
   const student = students.find(s => s.id === kioskStudentId);
-  const cooldownSec = (settings.kiosk && settings.kiosk.cooldown) || 8;
   const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
   const onCooldown = cooldownLeft > 0;
 
@@ -464,6 +989,7 @@ function KioskView({students, settings, prices, rate, className, applyDelta, ope
     return e("div", { className: "kiosk" },
       e("div", { className: "kiosk-top" },
         e("h1", null, "點選你的名字"),
+        syncText && e("span", { className: "syncbadge err" }, "☁ ", syncText),
         e("button", { className: "kback", onClick: () => setExitPrompt(true) }, "🔒 結束")),
       students.length === 0
         ? e("div", { className: "empty" }, e("h2", null, "這個班級還沒有學生"))
@@ -471,7 +997,9 @@ function KioskView({students, settings, prices, rate, className, applyDelta, ope
             students.map(s => e("div", {
               key: s.id, className: "ktile",
               onClick: () => { setKioskStudentId(s.id); setScreen('actions'); }
-            }, s.name, e("span", { className: "kpts" }, np(s.points))))),
+            }, s.seatNumber && e("i", { className: "seat" }, s.seatNumber), s.name,
+              ceLeaveOn(s, today) && e("span", { className: "kleave" }, "🌴 ", ceLeaveOn(s, today).kind),
+              !settings.hidePoints && e("span", { className: "kpts" }, np(s.points))))),
       exitModal);
   }
 
@@ -499,6 +1027,7 @@ function KioskView({students, settings, prices, rate, className, applyDelta, ope
   return e("div", { className: "kiosk" },
     e("div", { className: "kiosk-top" },
       e("h1", null, student.name),
+      syncText && e("span", { className: "syncbadge err" }, "☁ ", syncText),
       e("button", { className: "kback", onClick: () => setExitPrompt(true) }, "🔒")),
     e("div", { style: { textAlign: "center", marginBottom: 6 } },
       e("div", { className: "note", style: { fontSize: 16 } }, className),
@@ -510,7 +1039,9 @@ function KioskView({students, settings, prices, rate, className, applyDelta, ope
       e("button", { className: "kActBtn pos", disabled: onCooldown, onClick: () => quickAction("習作100", settings.workbook) }, "📘 習作 +", settings.workbook),
       e("button", { className: "kActBtn pos", disabled: onCooldown, onClick: () => quickAction("協助同學解決錯題", settings.help) }, "🤝 助人 +", settings.help),
       e("button", { className: "kActBtn neg", disabled: onCooldown, onClick: () => openGated("forget") }, "😅 忘記帶東西"),
-      e("button", { className: "kActBtn", disabled: onCooldown, onClick: () => openGated("examtarget") }, "🎯 月考目標"),
+      settings.custom.filter(c => c.kiosk).map(c => e("button", { key: c.id, className: "kActBtn " + (c.delta > 0 ? "pos" : "neg"), disabled: onCooldown, onClick: () => quickAction(ceCustomLabel(c), c.delta) }, c.label, " ", c.delta > 0 ? "+" : "", np(c.delta))),
+      // 登記過成績之後，要等老師按「開始新的月考」才能再設目標
+      e("button", { className: "kActBtn", disabled: onCooldown || !!student.examGraded, onClick: () => openGated("examtarget") }, student.examGraded ? "🎯 月考目標（等下次月考）" : "🎯 月考目標"),
       // 這次月考成績已登記過（不論是自己或老師在後台登記）就不能再送出，避免重複加分
       e("button", { className: "kActBtn", disabled: onCooldown || !!student.examGraded, onClick: () => openGated("examscore") }, student.examGraded ? "📝 月考成績（已登記）" : "📝 月考成績"),
       // 「輔導」不放在學生端：進步分數由學生自己填、沒有驗證，也會和後台的「輔導配對」重複發分。
@@ -527,17 +1058,18 @@ function KioskView({students, settings, prices, rate, className, applyDelta, ope
 // ===== Main App =====
 function App(){
   const [loaded,setLoaded]=useState(false);
-  const [classes,setClasses]=useState({});
-  const [activeId,setActiveId]=useState(null);
-  const [settings,setSettings]=useState(DEFAULT_SETTINGS);
+  const [loadMsg,setLoadMsg]=useState("");
+  const [ver,setVer]=useState(0);
+  const [activeId,setActiveIdRaw]=useState(()=>lsGet(LS_ACTIVE));
   const [marketData,setMarketData]=useState(null); // 從後端 marketData 動作拿到的真實行情快取
-  const [tab,setTab]=useState("overview");
+  const [tab,setTab]=useState("board");
   const [toasts,setToasts]=useState([]);
   const [modal,setModal]=useState(null);
   const [tradeId,setTradeId]=useState(null);
   const [lastSaved,setLastSaved]=useState(null);
   const [sync,setSync]=useState(HAS_GS?"ok":"err");
   const [kioskMode,setKioskMode]=useState(false);
+  const [lastBatch,setLastBatch]=useState(null);   // 剛才的全班／多選加分，可以整批復原
   // 大螢幕模式的螢幕數字鍵盤：點到數字輸入框時顯示，綁在被點到的輸入框上
   const [padEl,setPadEl]=useState(null);
   useEffect(()=>{
@@ -574,25 +1106,115 @@ function App(){
   // Form states
   const [fItems,setFItems]=useState([]);
   const [fTarget,setFTarget]=useState("");const [fActual,setFActual]=useState("");
-  const [fBulkOnlyUnset,setFBulkOnlyUnset]=useState(true);
-  const [fTutee,setFTutee]=useState("");const [fImp,setFImp]=useState("");
+  const [fBulkOnlyUnset,setFBulkOnlyUnset]=useState(true);const [fNewExam,setFNewExam]=useState(false);
   const [fBorrow,setFBorrow]=useState("");const [fVal,setFVal]=useState("");const [fNote,setFNote]=useState("");
   const [fName,setFName]=useState("");const [fInvest,setFInvest]=useState("");const [fImport,setFImport]=useState("");
   const [fAssetId,setFAssetId]=useState("eth");const [fTf,setFTf]=useState("day");
-  const [fLeaveType,setFLeaveType]=useState("病假");const [fLeaveDate,setFLeaveDate]=useState("");const [fLeaveNote,setFLeaveNote]=useState("");
-  const [leaveBusy,setLeaveBusy]=useState(false);
+  const [fLeaveType,setFLeaveType]=useState("事假");const [fLeaveDate,setFLeaveDate]=useState("");const [fLeaveNote,setFLeaveNote]=useState("");
   const [fRepay,setFRepay]=useState("");
+  const [fConfirm,setFConfirm]=useState("");const [fPin,setFPin]=useState("");const [busy,setBusy]=useState(false);
 
-  const settingsRef=useRef(settings);
-  const lastBlobRef=useRef("");const lastRemoteRef=useRef("");const pendingRef=useRef(false);
-  useEffect(()=>{settingsRef.current=settings;},[settings]);
-  // 真實行情：跟後端要目前的快取，每 60 秒重新拿一次（後端本身每 15 分鐘才真的去外部 API 抓一次，
-  // 這裡抓勤一點只是讓剛買賣完的畫面能快點反映，不會因此變得更即時）。
+  // ============================================================
+  // 存檔：每個動作是一筆「操作」，排進佇列、送到後端累加；沒送成功就一直留著重送
+  // ============================================================
+  const serverRef=useRef(null);                      // 雲端資料（不含還沒送出的操作）
+  const rawRef=useRef("");
+  const stampRef=useRef({stamp:"",at:0});
+  const queueRef=useRef([]);
+  const keyRef=useRef(LS_QUEUE+uid());
+  const epochRef=useRef(0);                          // 每次確認寫入雲端就 +1；比它早開始的讀取結果是舊的，要丟掉
+  const flyingRef=useRef(false),pollingRef=useRef(false),failRef=useRef(0),timerRef=useRef(null);
+  const bump=()=>setVer(v=>v+1);
+  const persistQueue=()=>{if(queueRef.current.length) lsSet(keyRef.current,JSON.stringify(queueRef.current));else lsDel(keyRef.current);};
+  function setServer(raw,stamp){
+    serverRef.current=JSON.parse(raw);rawRef.current=raw;
+    stampRef.current={stamp:stamp||"",at:nowMs()};
+    lsSet(LS_CACHE,raw);bump();
+  }
+  function pushToast(text,tone){const id=uid();setToasts(t=>[...t,{id,text,tone}]);setTimeout(()=>setToasts(t=>t.filter(x=>x.id!==id)),tone==="down"?3200:1900);}
+
+  /** 執行一個動作：先在畫面上套用，馬上看得到；同時排隊送到雲端。被規則擋下時回傳 null。 */
+  function dispatch(op){
+    const full={id:uid(),t:nowMs(),...op};
+    const r=ceApply(buildView(serverRef.current,queueRef.current),full,nowMs());
+    if(!r.ok){pushToast(r.error,"down");return null;}
+    if(!r.noop){queueRef.current=[...queueRef.current,full];persistQueue();setSync("saving");bump();schedule(600);}
+    return {...r,opId:full.id};
+  }
+  function schedule(ms){clearTimeout(timerRef.current);timerRef.current=setTimeout(flush,ms);}
+  async function flush(){
+    if(flyingRef.current||!queueRef.current.length) return;
+    if(!HAS_GS){setServer(JSON.stringify(buildView(serverRef.current,queueRef.current)));queueRef.current=[];persistQueue();setSync("ok");bump();return;}
+    flyingRef.current=true;setSync("saving");
+    const batch=queueRef.current.slice(0,100);
+    try{
+      const res=await sendOps(batch);
+      const sent=new Set(batch.map(o=>o.id));
+      epochRef.current++;
+      queueRef.current=queueRef.current.filter(o=>!sent.has(o.id));persistQueue();
+      setServer(res.data);
+      failRef.current=0;setLastSaved(nowMs());setSync(queueRef.current.length?"saving":"ok");
+      (res.results||[]).filter(r=>!r.ok).forEach(r=>pushToast(`有一筆沒有生效：${r.error}`,"down"));
+    }catch(e){
+      failRef.current++;setSync("err");
+      if(failRef.current===1) pushToast("雲端暫時存不進去，已保留在這台裝置，會自動重送","down");
+    }finally{flyingRef.current=false;}
+    if(queueRef.current.length) schedule(failRef.current?[2000,5000,10000,20000][failRef.current-1]||30000:200);
+  }
+  const flushRef=useRef(flush);flushRef.current=flush;
+  useEffect(()=>{
+    const online=()=>flushRef.current();
+    const leave=ev=>{if(queueRef.current.length){ev.preventDefault();ev.returnValue="";}};   // 還沒存完就關掉時提醒一下
+    window.addEventListener("online",online);window.addEventListener("beforeunload",leave);
+    return ()=>{window.removeEventListener("online",online);window.removeEventListener("beforeunload",leave);};
+  },[]);
+
+  // Load
+  useEffect(()=>{let dead=false;(async()=>{
+    queueRef.current=adoptQueues(keyRef.current);persistQueue();
+    while(!dead){
+      const cached=(()=>{try{const c=lsGet(LS_CACHE);const b=c&&JSON.parse(c);return b&&b.classes&&Object.keys(b.classes).length?c:null;}catch(e){return null;}})();
+      if(!HAS_GS){setServer(cached||JSON.stringify(defaultBlob()));break;}
+      try{
+        const r=await fetchBlob("");
+        let raw=r.data;
+        if(!raw){raw=cached||JSON.stringify(defaultBlob());await gs("saveData",raw);}      // 第一次使用，雲端還沒有資料
+        setServer(raw,r.stamp);setSync("ok");break;
+      }catch(e){
+        // 連不上：先顯示這台裝置上次的資料。這時加的分數會排隊，等連上再「累加」到雲端，不會蓋掉雲端資料
+        setSync("err");
+        if(cached){setServer(cached);break;}
+        setLoadMsg("連不上雲端，每 5 秒自動重試…");await sleep(5000);
+      }
+    }
+    if(dead) return;
+    setLoaded(true);
+    if(queueRef.current.length) flushRef.current();
+    if(HAS_GS) gs("getDatabaseUrl").then(u=>{if(u) setDbUrl(u);}).catch(()=>{});
+  })();return ()=>{dead=true;};},[]);
+
+  // Polling sync
+  useEffect(()=>{
+    if(!loaded||!HAS_GS) return;
+    const iv=setInterval(async()=>{
+      if(document.hidden||flyingRef.current||pollingRef.current) return;
+      pollingRef.current=true;
+      const ep=epochRef.current,st=stampRef.current;
+      try{
+        const r=await fetchBlob(nowMs()-st.at<120000?st.stamp:"");   // 每 2 分鐘至少完整讀一次
+        if(ep!==epochRef.current) return;                             // 讀取途中剛好存檔成功，這份是舊的
+        if(!r.same&&r.data){if(r.data!==rawRef.current) setServer(r.data,r.stamp);else stampRef.current={stamp:r.stamp||"",at:nowMs()};}
+        if(queueRef.current.length) flushRef.current();else setSync("ok");
+      }catch(e){setSync("err");}
+      finally{pollingRef.current=false;}
+    },10000);
+    return ()=>clearInterval(iv);
+  },[loaded]);
+
+  // 真實行情：後端 15 分鐘才真的更新一次，3 分鐘問一次就夠；分頁切到背景時暫停。
   useEffect(()=>{
     if(!loaded) return;
     let cancelled=false;
-    // v8.1：行情後端 15 分鐘才真的更新一次，問太頻繁只是白白佔用 Apps Script 同時執行額度，
-    // 全班同時用的時候尤其明顯，所以拉長到 3 分鐘一次，分頁切到背景時也暫停。
     const load=()=>{if(document.hidden) return; gs('marketData').then(d=>{if(!cancelled) setMarketData(d);}).catch(()=>{});};
     load();
     const iv=setInterval(load,180000);
@@ -604,72 +1226,8 @@ function App(){
     return ()=>{try{document.body.classList.remove("kiosk-on");}catch(e){}};
   },[kioskMode]);
 
-
-  const blobOf=(cl,aid,st)=>JSON.stringify({classes:cl,activeId:aid,settings:st});
-  const setFromBlob=b=>{
-    // v6：每位學生都補上 holdings（舊資料只有單一 eth/costBasis，搬進 holdings.eth 不會弄丟）
-    Object.values(b.classes||{}).forEach(c=>(c.students||[]).forEach(normalizeHoldings));
-    setClasses(b.classes);
-    setActiveId(b.activeId&&b.classes[b.activeId]?b.activeId:Object.keys(b.classes)[0]);
-    setSettings({...DEFAULT_SETTINGS,...(b.settings||{})});
-  };
-
-  // Load
-  useEffect(()=>{(async()=>{
-    let blob=null;
-    let loadFailed=false;
-    if(HAS_GS){
-      try{const s=await gs("getData");if(s){blob=JSON.parse(s);}setSync("ok");}
-      catch(e){setSync("err");loadFailed=true;}
-    }
-    if(loadFailed){
-      // 後端連不上：只能顯示本機備份，絕對不可以把這個暫時畫面存回雲端，
-      // 以免把雲端上的真實資料覆蓋成空白。等之後連線恢復，輪詢同步會自動抓回真實資料。
-      const c=lsGet(LS_CACHE);if(c) try{blob=JSON.parse(c);}catch(_){}
-      if(!blob) blob=defaultBlob();
-      setFromBlob(blob);
-      const cj=canon(blob);lastBlobRef.current=cj;
-      // 注意：這裡刻意不設定 lastRemoteRef.current，也不呼叫 saveData。
-    } else {
-      // 成功連上後端（不論是拿到真實資料、還是真的第一次使用回傳空白）才可以視為「目前的事實」存回去
-      if(!blob){const c=lsGet(LS_CACHE);if(c) try{blob=JSON.parse(c);}catch(_){}}
-      if(!blob) blob=defaultBlob();
-      setFromBlob(blob);
-      const cj=canon(blob);lastBlobRef.current=cj;lastRemoteRef.current=cj;
-      if(HAS_GS){gs("saveData",cj).catch(()=>{});}
-    }
-    setLoaded(true);
-    if(HAS_GS){gs("getDatabaseUrl").then(u=>{if(u) setDbUrl(u);}).catch(()=>{});}
-  })();},[]);
-
-  // Save (debounced)
-  useEffect(()=>{
-    if(!loaded) return;
-    const js=blobOf(classes,activeId,settings);
-    if(js===lastBlobRef.current) return;
-    pendingRef.current=true;setSync("saving");
-    const t=setTimeout(async()=>{
-      lastBlobRef.current=js;lsSet(LS_CACHE,js);
-      if(HAS_GS){
-        try{await gs("saveData",js);lastRemoteRef.current=js;pendingRef.current=false;setSync("ok");setLastSaved(nowMs());}
-        catch(e){pendingRef.current=false;setSync("err");pushToast("雲端儲存失敗，已存本機備援","down");}
-      } else {pendingRef.current=false;setSync("ok");setLastSaved(nowMs());}
-    },600);
-    return ()=>clearTimeout(t);
-  },[classes,activeId,settings,loaded]);
-
-  // Polling sync
-  useEffect(()=>{
-    if(!loaded||!HAS_GS) return;
-    const iv=setInterval(async()=>{
-      if(document.hidden||pendingRef.current) return;
-      try{const s=await gs("getData");
-        if(s&&s!==lastRemoteRef.current){const b=JSON.parse(s);const cj=canon(b);lastRemoteRef.current=s;lastBlobRef.current=cj;setFromBlob(b);lsSet(LS_CACHE,cj);setSync("ok");}
-      }catch(e){setSync("err");}
-    },10000);
-    return ()=>clearInterval(iv);
-  },[loaded]);
-
+  const view=useMemo(()=>buildView(serverRef.current,queueRef.current),[ver]);
+  const {classes,settings}=view;
   const prices=useMemo(()=>{
     const out={};
     ASSETS.forEach(a=>{out[a.id]=(marketData&&marketData.assets&&marketData.assets[a.id]&&marketData.assets[a.id].price)||0;});
@@ -677,192 +1235,219 @@ function App(){
   },[marketData]);
   const rate=settings.loanRate;
   const classList=Object.values(classes);
-  const active=classes[activeId];
-  const students=active?active.students:[];
+  const curId=classes[activeId]?activeId:(classes[view.activeId]?view.activeId:Object.keys(classes)[0]);
+  const active=classes[curId];
+  const students=active?bySeat(active.students):[];
+  const today=localDate();
   const nameOf=id=>students.find(s=>s.id===id)?.name||"";
-  const cur=modal?students.find(s=>s.id===modal.id):null;
+  const cur=modal&&modal.id?students.find(s=>s.id===modal.id):null;
   const trader=tradeId?students.find(s=>s.id===tradeId):null;
-  const setStudents=fn=>setClasses(prev=>{const c=prev[activeId];if(!c) return prev;return {...prev,[activeId]:{...c,students:fn(c.students)}};});
-
-  function pushToast(text,tone){const id=uid();setToasts(t=>[...t,{id,text,tone}]);setTimeout(()=>setToasts(t=>t.filter(x=>x.id!==id)),1900);}
-  const logS=(s,label,delta)=>({...s,history:[{t:nowMs(),label,delta},...s.history].slice(0,60)});
+  function setActiveId(id){setActiveIdRaw(id);lsSet(LS_ACTIVE,id);setTradeId(null);setKioskStudentId(null);setLastBatch(null);}
 
   function bumpKioskCooldown(){
     if(!kioskMode) return;
-    const sec=(settings.kiosk&&settings.kiosk.cooldown)||0;
+    const sec=settings.kiosk.cooldown||0;
     if(sec>0) setKioskCooldownUntil(nowMs()+sec*1000);
   }
 
   function applyDelta(id,label,delta){
-    setStudents(prev=>prev.map(s=>s.id===id?{...logS(s,label,delta),points:r1(s.points+delta)}:s));
-    if(delta!==0) pushToast(`${nameOf(id)}　${label}　${delta>0?"+":""}${np(delta)}`,delta>0?"up":"down");
-    else pushToast(`${nameOf(id)}　${label}`,null);
+    if(!dispatch({type:"score",sid:id,label,delta})) return;
+    pushToast(`${nameOf(id)}　${label}　${delta>0?"+":""}${np(delta)}`,delta>0?"up":"down");
     bumpKioskCooldown();
   }
+  /** 全班／多選一次加扣分 */
+  function applyMany(sids,label,delta){
+    const r=dispatch({type:"scoreMany",sids,label,delta});
+    if(!r) return false;
+    setLastBatch({opId:r.opId,sids,label,delta,n:r.n});
+    pushToast(`${r.n} 位　${label}　${delta>0?"+":""}${np(delta)}`,delta>0?"up":"down");
+    return true;
+  }
+  function undoBatch(){
+    if(!lastBatch) return;
+    const r=dispatch({type:"undoMany",sids:lastBatch.sids,refOp:lastBatch.opId});
+    if(r) pushToast(`已復原 ${r.n} 位：${lastBatch.label}`,null);
+    setLastBatch(null);
+  }
 
-  function open(kind,id){
-    setModal({kind,id});
+  function open(kind,id,extra){
+    setModal({kind,id,...(extra||{})});
     const s=students.find(x=>x.id===id);
     if(kind==="forget") setFItems([]);
     if(kind==="examtarget") setFTarget(s?.examTarget!=null?String(s.examTarget):"80");
-    if(kind==="examtargetbulk"){setFTarget("80");setFBulkOnlyUnset(true);}
+    if(kind==="examtargetbulk"){setFTarget("80");setFBulkOnlyUnset(true);setFNewExam(students.some(x=>x.examGraded));}
     if(kind==="examscore") setFActual("");
-    if(kind==="tutor"){setFTutee("");setFImp("");}
     if(kind==="borrow") setFBorrow("");
     if(kind==="adjust"){setFVal("");setFNote("");}
-    if(kind==="leave"){setFLeaveType("事假");setFLeaveDate(new Date().toISOString().slice(0,10));setFLeaveNote("");}
+    if(kind==="leave"){setFLeaveType("事假");setFLeaveDate(localDate());setFLeaveNote("");}
     if(kind==="rename"){setFName(s?.name||"");setFSeat(s?.seatNumber!=null?String(s.seatNumber):"");setFNum(s?.studentNumber||"");setFGender(s?.gender||"");}
     if(kind==="add"){setFName("");setFSeat("");setFNum("");setFGender("");}
     if(kind==="addclass") setFName("");
     if(kind==="renclass") setFName(active?.name||"");
     if(kind==="io") setFImport("");
+    setFConfirm("");setFPin("");
   }
   const close=()=>setModal(null);
 
-  function confirmForget(){if(!fItems.length) return close();applyDelta(modal.id,`忘記攜帶：${fItems.join("、")}`,fItems.length*settings.forget);close();}
-  // ===== 月考：分成兩步驟 =====
-  // ① 考前：學生自己設定目標（不加分，只記錄，delta 為 0）
+  function confirmForget(){
+    if(!fItems.length) return close();
+    const label=`忘記攜帶：${fItems.join("、")}`,delta=fItems.length*settings.forget;
+    if(modal.sids){if(applyMany(modal.sids,label,delta)&&modal.done) modal.done();}
+    else applyDelta(modal.id,label,delta);
+    close();
+  }
+  // ===== 月考：先設定目標，考後登記成績 =====
+  // ① 考前：學生自己設定目標（不加分，只記錄）。已登記成績後，學生不能自己再設；老師端可以替個別學生開始新的一次
   function confirmExamTarget(){
-    const target=Number(fTarget);if(!Number.isFinite(target)) return;
-    const label=`設定月考目標：${target}分`;
-    setStudents(prev=>prev.map(s=>s.id===modal.id?{...logS(s,label,0),examTarget:target,examTargetSetAt:nowMs(),examGraded:false}:s));
-    pushToast(`${nameOf(modal.id)}　設定月考目標 ${target} 分`,null);
+    const r=dispatch({type:"target",sid:modal.id,target:parseNum(fTarget),restart:!kioskMode});
+    if(!r) return;
+    pushToast(`${nameOf(modal.id)}　設定月考目標 ${parseNum(fTarget)} 分`,null);
     bumpKioskCooldown();close();
   }
-  // ①b 全班一次設定同一個目標分數（個別調整過的人預設不覆蓋，見 fBulkOnlyUnset）
+  // ①b 全班一次設定同一個目標分數（個別調整過的人預設不覆蓋）
   function confirmExamTargetBulk(){
-    const target=Number(fTarget);if(!Number.isFinite(target)) return;
-    const label=`設定月考目標：${target}分（全班統一設定）`;
-    let n=0;
-    setStudents(prev=>prev.map(s=>{
-      if(fBulkOnlyUnset && s.examTargetSetAt) return s;
-      n++;
-      return {...logS(s,label,0),examTarget:target,examTargetSetAt:nowMs(),examGraded:false};
-    }));
-    pushToast(n>0?`已為 ${n} 位學生設定月考目標 ${target} 分`:"沒有學生被套用（可能都已個別設定過）",null);
-    bumpKioskCooldown();close();
+    const target=parseNum(fTarget);
+    if(!Number.isFinite(target)||target<0||target>100){pushToast("目標分數要在 0～100 之間","down");return;}
+    if(fNewExam&&!dispatch({type:"examNew",cid:curId})) return;
+    const r=dispatch({type:"targetAll",cid:curId,target,onlyUnset:fBulkOnlyUnset});
+    if(!r) return;
+    pushToast(r.n>0?`已為 ${r.n} 位學生設定月考目標 ${target} 分`:"沒有學生被套用（都已個別設定過，或已登記成績）",r.n>0?null:"down");
+    close();
   }
-  // ② 考後：輸入實際分數，一律用「考前已設定的目標」計算，不能臨時改目標
+  function confirmExamNew(){
+    const r=dispatch({type:"examNew",cid:curId});
+    if(!r) return;
+    pushToast(`已開始新的月考，${r.n} 位學生的上次目標已清掉（分數不變）`,null);close();
+  }
+  // ② 考後：輸入實際分數，一律用「考前已設定的目標」計算。已登記過的話是「更正」，只補差額
+  const examOk=v=>{const n=parseNum(v);return Number.isFinite(n)&&n>=0&&n<=CE_EXAM_MAX;};
   function confirmExamScore(){
-    const actual=Number(fActual);if(!Number.isFinite(actual)||!cur) return;
-    // 學生端（大螢幕模式）已登記過就不能再送出；老師端仍保留「確認後可再送一次」（上面視窗有警告）
-    if(kioskMode&&cur.examGraded){pushToast("這次月考成績已經登記過囉","down");close();return;}
-    const target=(cur.examTarget!=null)?cur.examTarget:80;
-    const res=examBonus(actual,target,settings.bands);
-    const label=res.ok?`月考達標（目標${target}／實際${actual}）`:`月考未達標（目標${target}／實際${actual}）`;
-    setStudents(prev=>prev.map(s=>s.id===modal.id?{...logS(s,label,res.pts),points:r1(s.points+res.pts),examGraded:true}:s));
-    pushToast(`${nameOf(modal.id)}　${label}　${res.pts>0?"+":""}${np(res.pts)}`,res.pts>0?"up":null);
+    if(!cur||!examOk(fActual)) return;
+    const r=dispatch({type:"exam",sid:modal.id,actual:parseNum(fActual),correct:!kioskMode});
+    if(!r) return;
+    if(r.same) pushToast(`${nameOf(modal.id)}　成績沒有變，不用更正`,null);
+    else{const d=ceR1(r.pts-r.oldPts);pushToast(`${nameOf(modal.id)}　${r.corrected?"已更正："+r.label+"　分數差額":r.label}　${d>0?"+":""}${np(d)}`,d>0?"up":(d<0?"down":null));}
     bumpKioskCooldown();close();
-  }
-  function confirmTutor(){
-    const imp=Number(fImp);if(!fTutee||!Number.isFinite(imp)) return;
-    const bonus=tutorBonus(imp,settings.tutor);
-    applyDelta(modal.id,`輔導 ${nameOf(fTutee)}（進步${imp}分${bonus>0?"":"，未達門檻"}）`,bonus);close();
   }
   function confirmBorrow(){
-    const amt=Number(fBorrow);if(!(amt>0)) return;
-    setStudents(prev=>prev.map(s=>s.id===modal.id?{...logS(s,`借貸 +${np(amt)}（日息${(rate*100).toFixed(1)}%複利）`,amt),points:r1(s.points+amt),loans:[...s.loans,{id:uid(),principal:amt,start:nowMs()}]}:s));
+    const amt=parseNum(fBorrow);if(!(amt>0)) return;
+    if(!dispatch({type:"borrow",sid:modal.id,amount:amt,loanId:uid()})) return;
     pushToast(`${nameOf(modal.id)}　借貸 +${np(amt)}`,"up");bumpKioskCooldown();close();
   }
 
   // ===== 還款（支援部分還款）=====
   function repay(sid,loan,partialAmt){
-    const owed=loanOwed(loan,rate);
-    const amt=partialAmt!=null?Math.min(partialAmt,owed):owed;
-    if(amt<=0) return;
-    const isFullRepay=amt>=owed-0.001;
-
-    if(isFullRepay){
-      const interest=owed-loan.principal;
-      setStudents(prev=>prev.map(s=>s.id===sid?{...logS(s,`還款 −${np(owed)}（利息${np(interest)}）`,-owed),points:r1(s.points-owed),loans:s.loans.filter(l=>l.id!==loan.id)}:s));
-      pushToast(`${nameOf(sid)}　還清借款 −${np(owed)}`,"down");
-    } else {
-      const remaining=owed-amt;
-      setStudents(prev=>prev.map(s=>s.id===sid?{
-        ...logS(s,`部分還款 −${np(amt)}（剩餘${np(remaining)}）`,-amt),
-        points:r1(s.points-amt),
-        loans:s.loans.map(l=>l.id===loan.id?{...l,principal:remaining,start:nowMs()}:l)
-      }:s));
-      pushToast(`${nameOf(sid)}　部分還款 −${np(amt)}，剩餘 ${np(remaining)}`,"down");
-    }
+    const r=dispatch({type:"repay",sid,loanId:loan.id,amount:partialAmt!=null?partialAmt:null});
+    if(!r) return;
+    pushToast(r.full?`${nameOf(sid)}　還清借款 −${np(r.paid)}`:`${nameOf(sid)}　部分還款 −${np(r.paid)}，剩餘 ${np(r.left)}`,"down");
     bumpKioskCooldown();
   }
 
-  function confirmAdjust(){const v=Number(fVal);if(!Number.isFinite(v)||v===0) return;applyDelta(modal.id,fNote||"手動調整",v);close();}
+  function confirmAdjust(){
+    const v=parseNum(fVal);if(!Number.isFinite(v)||v===0) return;
+    const label=fNote.trim()||"手動調整";
+    if(modal.sids){if(applyMany(modal.sids,label,v)&&modal.done) modal.done();}
+    else applyDelta(modal.id,label,v);
+    close();
+  }
   function confirmRename(){
-    if(!fName.trim()) return;
-    setStudents(prev=>prev.map(s=>s.id===modal.id?{...s,name:fName.trim(),seatNumber:fSeat.trim(),studentNumber:fNum.trim(),gender:fGender}:s));
+    if(!dispatch({type:"stuEdit",sid:modal.id,patch:{name:fName,seatNumber:fSeat.trim(),studentNumber:fNum.trim(),gender:fGender}})) return;
     close();
   }
-  function confirmAdd(){
-    if(!fName.trim()) return;
-    setStudents(prev=>[...prev,newStudent(fName.trim(),{seatNumber:fSeat.trim(),studentNumber:fNum.trim(),gender:fGender})]);
-    close();
-  }
-  function removeStudent(id){setStudents(prev=>prev.filter(s=>s.id!==id));close();}
-  function confirmAddClass(){if(!fName.trim()) return;const c=newClass(fName.trim());setClasses(prev=>({...prev,[c.id]:c}));setActiveId(c.id);close();}
-  function confirmRenClass(){if(!fName.trim()) return;setClasses(prev=>({...prev,[activeId]:{...prev[activeId],name:fName.trim()}}));close();}
-  function delClass(){setClasses(prev=>{const cp={...prev};delete cp[activeId];setActiveId(Object.keys(cp)[0]||null);return cp;});close();}
+  const addStudent=x=>dispatch({type:"stuAdd",cid:curId,student:{id:uid(),...x}});
+  function confirmAdd(){if(addStudent({name:fName,seatNumber:fSeat.trim(),studentNumber:fNum.trim(),gender:fGender})) close();}
+  function removeStudent(id){const n=nameOf(id);if(dispatch({type:"stuDel",cid:curId,sid:id})) pushToast(`已移除 ${n}`,null);close();}
+  function confirmAddClass(){const cid=uid();if(!dispatch({type:"classAdd",cid,name:fName})) return;setActiveId(cid);close();}
+  function confirmRenClass(){if(dispatch({type:"classRen",cid:curId,name:fName})) close();}
+  function delClass(){if(fConfirm.trim()!==active.name) return;if(dispatch({type:"classDel",cid:curId})) pushToast("已刪除班級",null);close();}
 
-  // v6：買賣改成呼叫後端 investBuy/investSell，價格由後端自己用同一套決定性公式
-  // 重新計算，不採信前端數字；同時只鎖定寫入這一位學生，不會整包 blob 互相覆蓋。
+  // v6：買賣由後端 investBuy/investSell 結算（價格不採信前端），成功後把結果放回畫面。
+  function patchStudent(sid,fn){
+    epochRef.current++;
+    const hit=serverRef.current&&ceFindStudent(serverRef.current,sid);
+    if(hit){fn(hit.s);rawRef.current="";stampRef.current={stamp:"",at:0};}
+    bump();
+  }
+  const logTrade=(s,label,delta)=>{s.history=[{t:nowMs(),label,delta},...(s.history||[])].slice(0,CE_HIST_MAX);};
   async function buy(){
-    const pts=Number(fInvest);if(!(pts>0)||!trader) return;
+    const pts=parseNum(fInvest);if(!(pts>0)||!trader) return;
     if(pts>trader.points){pushToast("分數不足，可到借貸中心借分","down");return;}
-    const asset=assetById_(fAssetId);
+    const asset=assetById_(fAssetId),who=trader;
     try{
-      const res=await investCall('investBuy',{className:active?.name||"",studentId:tradeId,studentName:trader.name,assetId:fAssetId,points:pts});
+      const res=await investCall('investBuy',{className:active?.name||"",studentId:who.id,studentName:who.name,assetId:asset.id,points:pts});
       const qty=res.qty||pts/res.price;
-      setStudents(prev=>prev.map(s=>s.id===tradeId?{...logS(s,`買入${asset.name} ${qty.toFixed(4)}（投入${np(pts)}分，price=${res.price.toFixed(2)}）`,-pts),points:res.points,holdings:res.holdings}:s));
-      pushToast(`${trader.name}　投入 ${np(pts)} 分買入${asset.name}`,null);setFInvest("");bumpKioskCooldown();
-    }catch(err){pushToast(err.message,"down");}
+      patchStudent(who.id,s=>{logTrade(s,`買入${asset.name} ${qty.toFixed(4)}（投入${np(pts)}分，price=${res.price.toFixed(2)}）`,-pts);s.points=res.points;s.holdings=res.holdings;});
+      pushToast(`${who.name}　投入 ${np(pts)} 分買入${asset.name}`,null);setFInvest("");bumpKioskCooldown();
+    }catch(err){pushToast(cleanErr(err),"down");}
   }
   async function sell(frac){
     if(!trader) return;
-    const asset=assetById_(fAssetId);
-    const h=trader.holdings&&trader.holdings[fAssetId];
+    const asset=assetById_(fAssetId),who=trader;
+    const h=who.holdings&&who.holdings[asset.id];
     if(!h||!(h.qty>0)) return;
     try{
-      const res=await investCall('investSell',{className:active?.name||"",studentId:tradeId,studentName:trader.name,assetId:fAssetId,frac});
-      setStudents(prev=>prev.map(s=>s.id===tradeId?{...logS(s,`賣出${asset.name}（損益${res.realized>=0?"+":""}${np(res.realized)}）`,r1(res.points-s.points)),points:res.points,holdings:res.holdings}:s));
-      pushToast(`${trader.name}　賣出${asset.name}　損益 ${res.realized>=0?"+":""}${np(res.realized)}`,res.realized>=0?"gain":"loss");bumpKioskCooldown();
-    }catch(err){pushToast(err.message,"down");}
+      const res=await investCall('investSell',{className:active?.name||"",studentId:who.id,studentName:who.name,assetId:asset.id,frac});
+      patchStudent(who.id,s=>{logTrade(s,`賣出${asset.name}（損益${res.realized>=0?"+":""}${np(res.realized)}）`,r1(res.points-s.points));s.points=res.points;s.holdings=res.holdings;});
+      pushToast(`${who.name}　賣出${asset.name}　損益 ${res.realized>=0?"+":""}${np(res.realized)}`,res.realized>=0?"gain":"loss");bumpKioskCooldown();
+    }catch(err){pushToast(cleanErr(err),"down");}
   }
 
-  function loadDemo(){
-    const names=["王小明","陳美惠","林志豪","張雅婷","李承翰","黃詩涵"];
-    setStudents(prev=>[...prev,...names.map(n=>newStudent(n))]);
-  }
-  function resetAll(){const b=defaultBlob();setFromBlob(b);close();}
+  function loadDemo(){["王小明","陳美惠","林志豪","張雅婷","李承翰","黃詩涵"].forEach((name,i)=>addStudent({name,seatNumber:String(i+1)}));}
   function exportData(){
-    const text=JSON.stringify({version:6,exportedAt:new Date().toISOString(),classes,settings},null,2);
-    try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=`班級計分_全部備份_${new Date().toISOString().slice(0,10)}.json`;a.click();}catch(e){}
-    try{navigator.clipboard.writeText(text);pushToast("全部備份已複製到剪貼簿",null);}catch(e){}
+    const text=JSON.stringify({version:7,exportedAt:new Date().toISOString(),classes,activeId:curId,settings},null,2);
+    try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=`班級計分_全部備份_${localDate()}.json`;a.click();}catch(e){}
+    try{navigator.clipboard.writeText(text).then(()=>pushToast("全部備份已下載，也複製到剪貼簿了",null)).catch(()=>pushToast("全部備份已下載",null));}catch(e){}
   }
-  function importData(){try{const d=JSON.parse(fImport);if(d.classes){setClasses(d.classes);setActiveId(Object.keys(d.classes)[0]);}if(d.settings) setSettings({...DEFAULT_SETTINGS,...d.settings});close();pushToast("已匯入資料",null);}catch(e){pushToast("匯入失敗：格式錯誤","down");}}
-  function undoLast(id){const s=students.find(x=>x.id===id);if(!s||!s.history.length) return;const last=s.history[0];applyDelta(id,`復原：${last.label}`,-last.delta);}
-  function undoHistoryEntry(id,entry){applyDelta(id,`復原：${entry.label}`,-entry.delta);}
+  // 整份換掉資料（匯入、清除全部）：後端先備份成功才會換，而且要教師密碼；失敗時畫面維持原樣
+  async function replaceAll(data,reason,okMsg){
+    if(queueRef.current.length){pushToast("還有剛登記的分數沒存完，等右上角顯示「已同步」再試一次","down");return;}
+    if(!fPin){pushToast("請輸入教師密碼","down");return;}
+    setBusy(true);
+    try{
+      const r=await gs("replaceAll",{pin:fPin,data:JSON.stringify(data),reason},120000);
+      epochRef.current++;setServer(r.data);setLastBatch(null);close();pushToast(okMsg,null);
+    }catch(e){pushToast(isUnknownAction(e)?OLD_BACKEND:cleanErr(e),"down");}
+    setBusy(false);
+  }
+  function importData(){
+    let d=null;try{d=JSON.parse(fImport);}catch(e){}
+    if(!d||!d.classes){pushToast("匯入失敗：格式錯誤","down");return;}
+    replaceAll({classes:d.classes,activeId:d.activeId,settings:d.settings||settings},"匯入","已匯入資料");
+  }
+  function resetAll(){if(fConfirm.trim()===active.name) replaceAll(defaultBlob(),"清除全部","已清除全部資料（清除前的備份在教師後台可以還原）");}
+
+  // ===== 復原：借貸、還款、月考會整筆還原；投資與闖關不能復原 =====
+  function undoEntry(id,entry){
+    const r=dispatch({type:"undo",sid:id,ref:{op:entry.op,t:entry.t,label:entry.label}});
+    if(r) pushToast(`${nameOf(id)}　已復原：${r.label}${r.delta?"　"+(r.delta>0?"+":"")+np(r.delta):""}`,null);
+  }
+  function undoLast(id){
+    const s=students.find(x=>x.id===id);if(!s) return;
+    const i=ceUndoIndex(s.history);
+    if(i<0) pushToast("沒有可以復原的紀錄（投資和闖關不能復原）",null);else undoEntry(id,s.history[i]);
+  }
 
   function confirmLeave(){
-    if(!cur) return;setLeaveBusy(true);
-    const doLeave=async()=>{
-      if(HAS_GS){await gs("submitLeave",{className:active?.name||"",studentId:cur.id,studentName:cur.name,leaveType:fLeaveType,date:fLeaveDate,note:fLeaveNote});}
-      setLeaveBusy(false);pushToast(`${cur.name}　已登記${fLeaveType}`,null);close();
-    };
-    doLeave().catch(()=>{setLeaveBusy(false);pushToast("請假登記失敗","down");});
+    if(!cur) return;
+    const r=dispatch({type:"leave",sid:cur.id,leaveId:uid(),date:fLeaveDate,kind:fLeaveType,note:fLeaveNote});
+    if(!r) return;
+    pushToast(`${cur.name}　${r.replaced?"已改成":"已登記"}${fLeaveType}（${fLeaveDate.slice(5).replace("-","/")}）`,null);close();
   }
+  function cancelLeave(s,lv){if(dispatch({type:"leaveCancel",sid:s.id,leaveId:lv.id})) pushToast(`${s.name}　已取消 ${lv.date.slice(5).replace("-","/")} ${lv.kind}`,null);}
 
   const schoolTotal=useMemo(()=>classList.reduce((a,c)=>a+classNet(c,prices,rate),0),[classes,prices,rate]);
-  const ranked=useMemo(()=>[...students].sort((a,b)=>netWorth(b,prices,rate)-netWorth(a,prices,rate)),[students,prices,rate]);
-  const setS=patch=>setSettings(s=>({...s,...patch}));
+  const setS=patch=>!!dispatch({type:"settings",patch});
 
-  if(!loaded) return React.createElement("div",{className:"loadwrap"},HAS_GS?"載入中…（連線 Google 雲端硬碟）":"載入中…（離線模式）");
+  if(!loaded) return React.createElement("div",{className:"loadwrap"},loadMsg||(HAS_GS?"載入中…（連線 Google 雲端硬碟）":"載入中…（離線模式）"));
 
-  const syncLabel=!HAS_GS?"本機離線模式":sync==="saving"?"儲存中…":sync==="ok"?"已同步 Google 雲端硬碟":"雲端未連上 · 已存本機";
-  const syncCls=!HAS_GS?"err":sync==="saving"?"saving":sync==="ok"?"ok":"err";
+  const waiting=queueRef.current.length;
+  const syncLabel=!HAS_GS?"本機離線模式":sync==="saving"?`儲存中…${waiting>1?`（${waiting} 筆）`:""}`:sync==="ok"?"已同步 Google 雲端硬碟":waiting?`有 ${waiting} 筆還沒存到雲端，自動重送中`:"雲端連不上，重新連線中";
+  const syncCls=!HAS_GS?"err":sync;
 
   const e=React.createElement;
-  const tabList=[["overview","總覽"],["board","記分板"],["rank","排行榜"],["market","投資市場"],["loan","借貸中心"],["set","設定"]];
+  const tabList=[["board","記分板"],["overview","總覽"],["rank","排行榜"],["market","投資市場"],["loan","借貸中心"],["set","設定"]];
+  const examHint=cur&&cur.examGraded&&cur.examResult?`${cur.examResult.actual} 分（${cur.examResult.pts>0?"+"+np(cur.examResult.pts):"沒有加分"}）`:"";
+  const bulkCount=modal&&modal.kind==="examtargetbulk"?students.filter(s=>fNewExam||(!s.examGraded&&!(fBulkOnlyUnset&&s.examTargetSetAt))).length:0;
 
   // ===== Render =====
   return e(React.Fragment,null,
@@ -870,11 +1455,12 @@ function App(){
     e("div",{className:"toasts"},toasts.map(t=>e("div",{key:t.id,className:`toast ${t.tone||""}`},t.text))),
 
     kioskMode ? e(KioskView,{
-      students, settings, prices, rate, className:active?.name,
+      students, settings, prices, rate, className:active?.name, today,
+      syncText:sync==="err"?syncLabel:"",
       applyDelta, open, buy, sell, repay, fInvest, setFInvest, fRepay, setFRepay,
       fAssetId, setFAssetId, fTf, setFTf, marketData,
       kioskStudentId, setKioskStudentId, setKioskMode, pushToast,
-      cooldownUntil:kioskCooldownUntil, setCooldownUntil:setKioskCooldownUntil
+      setTradeId, cooldownUntil:kioskCooldownUntil, setCooldownUntil:setKioskCooldownUntil
     }) : e("div",{className:"ce-wrap"},
     // Top bar
     e("div",{className:"top"},
@@ -886,89 +1472,96 @@ function App(){
     // Class pills
     e("div",{className:"classbar"},
       e("span",{className:"lbl"},"班級"),
-      classList.map(c=>e("button",{key:c.id,className:`cpill ${c.id===activeId?"on":""}`,onClick:()=>{setActiveId(c.id);setTradeId(null);setKioskStudentId(null);}},c.name,e("span",{className:"cnt"},c.students.length))),
+      classList.map(c=>e("button",{key:c.id,className:`cpill ${c.id===curId?"on":""}`,onClick:()=>setActiveId(c.id)},c.name,e("span",{className:"cnt"},c.students.length))),
       e("button",{className:"cadd",onClick:()=>open("addclass")},"＋ 新增班級")
     ),
     // Tabs
     e("div",{className:"tabs"},tabList.map(([k,l])=>e("button",{key:k,className:`tab ${tab===k?"on":""}`,onClick:()=>setTab(k)},l))),
 
     // ===== Tab content =====
-    tab==="overview"&&e(Overview,{classList,prices,rate,activeName:active?.name}),
-    tab==="board"&&e(Scoreboard,{active,students,settings,prices,rate,open,applyDelta,undoLast,setTab,setTradeId,loadDemo}),
-    tab==="rank"&&e(Leaderboard,{ranked,prices,rate,className:active?.name}),
+    tab==="overview"&&e(Overview,{classList,prices,rate,hide:settings.hidePoints}),
+    tab==="board"&&e(Scoreboard,{key:curId,active,students,settings,prices,rate,today,open,applyDelta,applyMany,undoLast,undoBatch,lastBatch,cancelLeave,setTab,setTradeId,loadDemo}),
+    tab==="rank"&&e(Leaderboard,{students,prices,rate,className:active?.name,settings,setS}),
     tab==="market"&&e(Market,{students,trader,tradeId,setTradeId,buy,sell,fInvest,setFInvest,fAssetId,setFAssetId,fTf,setFTf,marketData,className:active?.name}),
     tab==="loan"&&e(LoanCenter,{students,rate,repay,fRepay,setFRepay}),
     tab==="set"&&e(Settings,{settings,setS,open,exportData,loadDemo,active,lastSaved,dbUrl,canDelClass:classList.length>1,setKioskMode}),
     ), // end of ce-wrap div (non-kiosk branch)
 
     // ===== Modals (shared between normal view and kiosk view) =====
-    modal&&cur&&modal.kind==="forget"&&e(Modal,{title:`${cur.name}｜忘記攜帶`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",disabled:!fItems.length,onClick:confirmForget},"扣分 ",fItems.length?`−${fItems.length*-settings.forget}`:""))},
+    modal&&(cur||modal.sids)&&modal.kind==="forget"&&e(Modal,{title:`${cur?cur.name:modal.sids.length+" 位同學"}｜忘記攜帶`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",disabled:!fItems.length,onClick:confirmForget},cur?"扣分 ":"每人扣分 ",fItems.length?`−${np(fItems.length*-settings.forget)}`:""))},
       e("div",{className:"note"},"每樣未攜帶的用具扣 ",-settings.forget," 分。點選今天忘記帶的："),
       e("div",{className:"chips"},settings.items.map(it=>e("button",{key:it,className:`chip ${fItems.includes(it)?"on":""}`,onClick:()=>setFItems(a=>a.includes(it)?a.filter(x=>x!==it):[...a,it])},it)))
     ),
-    modal&&cur&&modal.kind==="examtarget"&&e(Modal,{title:`${cur.name}｜設定月考目標`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",onClick:confirmExamTarget},"確認"))},
+    modal&&cur&&modal.kind==="examtarget"&&e(Modal,{title:`${cur.name}｜設定月考目標`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",disabled:!(parseNum(fTarget)>=0&&parseNum(fTarget)<=100),onClick:confirmExamTarget},"確認"))},
       e("div",{className:"note"},"考前先讓孩子自己設定這次月考的目標分數，設定後不會馬上加分。等成績公布、登記實際分數時，會依照這個目標計算加分，避免看到分數才回頭改目標。"),
-      e("div",{className:"field"},e("label",null,"自訂月考目標"),e("input",{className:"inp mono",inputMode:"numeric",value:fTarget,onChange:ev=>setFTarget(ev.target.value)})),
-      cur.examTargetSetAt&&e("div",{className:"note"},"目前已設定：",cur.examTarget,"分（",clock(cur.examTargetSetAt),"）",cur.examGraded?"，這次月考已經登記過成績了":"，尚未登記成績")
+      e("div",{className:"field"},e("label",null,"自訂月考目標（0～100）"),e("input",{className:"inp mono",inputMode:"numeric",value:fTarget,onChange:ev=>setFTarget(ev.target.value)})),
+      cur.examGraded?e("div",{className:"note",style:{color:"var(--red)"}},"⚠️ 這位同學這次月考已經登記過成績了。按「確認」會替他開始新的一次月考（原本的分數不變）。")
+        :cur.examTargetSetAt&&e("div",{className:"note"},"目前已設定：",cur.examTarget," 分（",whenText(cur.examTargetSetAt),"），尚未登記成績")
     ),
-    modal&&modal.kind==="examtargetbulk"&&e(Modal,{title:`${active?active.name:""}｜全班統一設定月考目標`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",onClick:confirmExamTargetBulk},"套用"))},
+    modal&&modal.kind==="examtargetbulk"&&e(Modal,{title:`${active?active.name:""}｜全班統一設定月考目標`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",disabled:!bulkCount||!(parseNum(fTarget)>=0&&parseNum(fTarget)<=100),onClick:confirmExamTargetBulk},`套用到 ${bulkCount} 位`))},
       e("div",{className:"note"},"幫整班一次設定同一個月考目標分數，之後仍可以用每個學生卡片上的「🎯 月考目標」個別調整。"),
-      e("div",{className:"field"},e("label",null,"全班統一目標"),e("input",{className:"inp mono",inputMode:"numeric",value:fTarget,onChange:ev=>setFTarget(ev.target.value)})),
-      e("label",{style:{display:"flex",gap:8,alignItems:"center",marginTop:10,cursor:"pointer"}},
+      e("div",{className:"field"},e("label",null,"全班統一目標（0～100）"),e("input",{className:"inp mono",inputMode:"numeric",value:fTarget,onChange:ev=>setFTarget(ev.target.value)})),
+      students.some(s=>s.examGraded)&&e("label",{className:"check"},
+        e("input",{type:"checkbox",checked:fNewExam,onChange:ev=>setFNewExam(ev.target.checked)}),
+        e("span",{className:"note"},e("b",null,"這是新的一次月考"),"：班上有 ",students.filter(s=>s.examGraded).length," 位已登記上次的成績，勾選後會先清掉上次的目標與登記狀態（分數不變）")),
+      !fNewExam&&e("label",{className:"check"},
         e("input",{type:"checkbox",checked:fBulkOnlyUnset,onChange:ev=>setFBulkOnlyUnset(ev.target.checked)}),
         e("span",{className:"note"},"只套用到「還沒設定過目標」的學生（不覆蓋已經個別調整過的人）")),
-      e("div",{className:"note",style:{marginTop:10}},"班上共 ",students.length," 位學生，目前已設定過目標的有 ",students.filter(s=>s.examTargetSetAt).length," 位。")
+      fNewExam&&students.some(s=>s.examTargetSetAt&&!s.examGraded)&&e("div",{className:"note",style:{color:"var(--red)"}},"⚠️ 有 ",students.filter(s=>s.examTargetSetAt&&!s.examGraded).length," 位設了目標但還沒登記成績：",students.filter(s=>s.examTargetSetAt&&!s.examGraded).map(s=>s.name).join("、"),"。如果還要補登上次成績，請先取消。")
     ),
-    modal&&cur&&modal.kind==="examscore"&&e(Modal,{title:`${cur.name}｜月考成績登記`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",onClick:confirmExamScore},"確認"))},
-      cur.examTargetSetAt
-        ? e("div",{className:"note"},"目標分數：",e("b",null,cur.examTarget),"分（設定於 ",clock(cur.examTargetSetAt),"）。達標後加分依「目標」所在級距：",settings.bands.map(b=>`${b.min}↑ +${b.pts}`).join("、"),"（只要考到目標分以上就算達標，加分看目標、不是看實際考幾分）。")
-        : e("div",{className:"note",style:{color:"var(--red)"}},"這位同學這次沒有先設定目標，將以預設 80 分計算達標。"),
-      e("div",{className:"field"},e("label",null,"實際考試分數"),e("input",{className:"inp mono",inputMode:"numeric",value:fActual,onChange:ev=>setFActual(ev.target.value)})),
-      fActual!==""&&(()=>{const r=examBonus(Number(fActual),cur.examTarget!=null?cur.examTarget:80,settings.bands);return e("div",{className:"big-res",style:{color:r.ok&&r.pts?"var(--green)":"var(--soft)"}},r.ok?`達標　+${r.pts}`:"未達標　+0");})(),
-      cur.examGraded&&e("div",{className:"note",style:{color:"var(--gold)"}},"⚠️ 這個目標已經登記過一次成績，再送出一次會再加一次分，請確認不是重複操作。")
+    modal&&modal.kind==="examnew"&&e(Modal,{title:`${active?active.name:""}｜開始新的月考`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",onClick:confirmExamNew},"開始新的月考"))},
+      e("div",{className:"note"},"清掉上次月考的目標與「已登記」狀態，讓學生重新設定目標。已經加過的分數和歷次月考紀錄都不會變。"),
+      students.some(s=>s.examTargetSetAt&&!s.examGraded)
+        ? e("div",{className:"note",style:{color:"var(--red)"}},"⚠️ 還有 ",students.filter(s=>s.examTargetSetAt&&!s.examGraded).length," 位設了目標但沒登記成績：",students.filter(s=>s.examTargetSetAt&&!s.examGraded).map(s=>s.name).join("、"),"。繼續的話，他們的目標會被清掉。")
+        : e("div",{className:"note"},"上次月考已登記成績 ",students.filter(s=>s.examGraded).length," 位。")
     ),
-    modal&&cur&&modal.kind==="tutor"&&e(Modal,{title:`${cur.name}｜輔導同學加分`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",onClick:confirmTutor},"確認"))},
-      e("div",{className:"note"},"被輔導同學進步超過 ",settings.tutor.threshold," 分：+",settings.tutor.base,"；每多 1 分再 +",settings.tutor.perPoint,"。"),
-      e("div",{className:"field"},e("label",null,"被輔導的同學"),e("select",{className:"inp",value:fTutee,onChange:ev=>setFTutee(ev.target.value)},e("option",{value:""},"請選擇…"),students.filter(s=>s.id!==cur.id).map(s=>e("option",{key:s.id,value:s.id},s.name)))),
-      e("div",{className:"field"},e("label",null,"該同學這次進步幾分"),e("input",{className:"inp mono",inputMode:"numeric",value:fImp,onChange:ev=>setFImp(ev.target.value)})),
-      fImp!==""&&(()=>{const b=tutorBonus(Number(fImp),settings.tutor);return e("div",{className:"big-res",style:{color:b>0?"var(--green)":"var(--soft)"}},b>0?`輔導加分　+${b}`:"未達門檻　+0");})()
+    modal&&cur&&modal.kind==="examscore"&&e(Modal,{title:`${cur.name}｜${cur.examGraded?"更正月考成績":"月考成績登記"}`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn gr",disabled:!examOk(fActual),onClick:confirmExamScore},cur.examGraded?"更正":"確認"))},
+      cur.examGraded
+        ? e("div",{className:"note",style:{color:"var(--gold)"}},"這次月考已經登記過",examHint?"："+examHint:"","。輸入正確的分數會自動補差額，不會重複加分。")
+        : cur.examTargetSetAt
+        ? e("div",{className:"note"},"目標分數：",e("b",null,cur.examTarget),"分（設定於 ",whenText(cur.examTargetSetAt),"）。達標後加分依「目標」所在級距：",settings.bands.map(b=>`${b.min}↑ +${b.pts}`).join("、"),"（只要考到目標分以上就算達標，加分看目標、不是看實際考幾分）。")
+        : e("div",{className:"note",style:{color:"var(--red)"}},"這位同學這次沒有先設定目標，將以預設 ",cur.examTarget!=null?cur.examTarget:80," 分計算達標。"),
+      e("div",{className:"field"},e("label",null,`實際考試分數（0～${CE_EXAM_MAX}）`),e("input",{className:"inp mono",inputMode:"numeric",value:fActual,onChange:ev=>setFActual(ev.target.value)})),
+      examOk(fActual)&&(()=>{const r=ceExamBonus(parseNum(fActual),cur.examTarget!=null?cur.examTarget:80,settings.bands);return e("div",{className:"big-res",style:{color:r.ok&&r.pts?"var(--green)":"var(--soft)"}},r.ok?`達標　+${r.pts}`:"未達標　+0");})()
     ),
-    modal&&cur&&modal.kind==="borrow"&&e(Modal,{title:`${cur.name}｜借貸`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn in",onClick:confirmBorrow},"借入"))},
+    modal&&cur&&modal.kind==="borrow"&&e(Modal,{title:`${cur.name}｜借貸`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn in",disabled:!(parseNum(fBorrow)>0),onClick:confirmBorrow},"借入"))},
       e("div",{className:"note"},"目前分數 ",np(cur.points),"。借入的分數以每日 ",(rate*100).toFixed(1),"% 複利計息。"),
       e("div",{className:"field"},e("label",null,"借入分數"),e("input",{className:"inp mono",inputMode:"numeric",value:fBorrow,onChange:ev=>setFBorrow(ev.target.value)})),
-      Number(fBorrow)>0&&e("div",{className:"note"},"7 天後需還約 ",np(Number(fBorrow)*Math.pow(1+rate,7))," 分。")
+      parseNum(fBorrow)>0&&e("div",{className:"note"},"7 天後需還約 ",np(parseNum(fBorrow)*Math.pow(1+rate,7))," 分。")
     ),
-    modal&&cur&&modal.kind==="adjust"&&e(Modal,{title:`${cur.name}｜手動加減分`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",onClick:confirmAdjust},"套用"))},
-      e("div",{className:"field"},e("label",null,"加減分數（負數為扣分）"),e("input",{className:"inp mono",value:fVal,onChange:ev=>setFVal(ev.target.value)})),
-      e("div",{className:"field"},e("label",null,"原因（選填）"),e("input",{className:"inp",value:fNote,onChange:ev=>setFNote(ev.target.value)}))
+    modal&&(cur||modal.sids)&&modal.kind==="adjust"&&e(Modal,{title:`${cur?cur.name:modal.sids.length+" 位同學"}｜手動加減分`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",disabled:!parseNum(fVal),onClick:confirmAdjust},"套用"))},
+      e("div",{className:"field"},e("label",null,cur?"加減分數（負數為扣分）":"每人加減分數（負數為扣分）"),e("input",{className:"inp mono",value:fVal,autoFocus:true,onChange:ev=>setFVal(ev.target.value)})),
+      e("div",{className:"field"},e("label",null,"原因（選填）"),e("input",{className:"inp",value:fNote,onChange:ev=>setFNote(ev.target.value)})),
+      e("div",{className:"note"},"常用的項目可以到「設定 → 自訂加扣分項目」加成按鈕，之後一鍵就能登記。")
     ),
-    modal&&cur&&modal.kind==="detail"&&e(Modal,{lg:true,title:`${cur.name}｜明細`,onClose:close,foot:e("button",{className:"btn gh",onClick:close},"關閉")},
+    modal&&cur&&modal.kind==="detail"&&e(Modal,{lg:true,title:`${cur.seatNumber?cur.seatNumber+" 號　":""}${cur.name}｜明細`,onClose:close,foot:e("button",{className:"btn gh",onClick:close},"關閉")},
       e("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
         e("button",{className:"btn gh",onClick:()=>open("adjust",cur.id)},"手動加減分"),
-        e("button",{className:"btn gh",onClick:()=>open("rename",cur.id)},"改名"),
+        e("button",{className:"btn gh",onClick:()=>open("rename",cur.id)},"編輯資料"),
         e("button",{className:"btn dg",onClick:()=>setModal({kind:"delc",id:cur.id})},"移除學生")),
       e("div",{className:"kv"},e("span",null,"目前分數"),e("span",{className:"v"},np(cur.points))),
-      (()=>{normalizeHoldings(cur);return ASSETS.map(a=>{const h=cur.holdings[a.id];if(!(h.qty>0)) return null;
+      ASSETS.map(a=>{const h=cur.holdings[a.id];if(!(h.qty>0)) return null;
         return e("div",{className:"kv",key:a.id},e("span",null,"持有",a.icon,a.name),e("span",{className:"v"},h.qty.toFixed(4),"（現值 ",np(holdingValue(h,prices[a.id]))," 分）"));
-      }).filter(Boolean);})(),
+      }).filter(Boolean),
       e("div",{className:"kv"},e("span",null,"投資總市值"),e("span",{className:"v"},np(totalAssetValue(cur,prices))," 分")),
       e("div",{className:"kv"},e("span",null,"借款應還"),e("span",{className:"v",style:{color:"var(--red)"}},np(totalOwed(cur,rate))," 分")),
       e("div",{className:"kv"},e("span",null,"身價淨值"),e("span",{className:"v"},np(netWorth(cur,prices,rate))," 分")),
       e("div",{className:"kv"},e("span",null,"月考狀態"),e("span",{className:"v"},
-        cur.examTargetSetAt
-          ? `目標 ${cur.examTarget} 分（${cur.examGraded?"已登記成績":"待登記成績"}）`
-          : "尚未設定目標")),
-      e("div",{style:{fontWeight:700,fontSize:13,marginTop:6}},"紀錄"),
+        cur.examGraded?`已登記成績${examHint?"："+examHint:""}`:cur.examTargetSetAt?`目標 ${cur.examTarget} 分（待登記成績）`:"尚未設定目標")),
+      (cur.leaves||[]).length>0&&e("div",null,e("div",{style:{fontWeight:700,fontSize:13,margin:"6px 0"}},"請假"),
+        [...cur.leaves].sort((a,b)=>a.date<b.date?1:-1).slice(0,8).map(l=>e("div",{className:"hrow",key:l.id},e("span",null,l.date,"　",l.kind,l.note?"　"+l.note:""),e("button",{className:"mini",onClick:()=>cancelLeave(cur,l)},"取消請假")))),
+      e("div",{style:{fontWeight:700,fontSize:13,marginTop:6}},`紀錄（最近 ${CE_HIST_MAX} 筆，完整紀錄在試算表）`),
       e("div",{className:"hist"},cur.history.length===0&&e("div",{className:"note"},"尚無紀錄。"),
-        cur.history.map((h,i)=>e("div",{className:"hrow",key:i},e("span",null,h.label),e("span",{className:`hd ${h.delta>0?"p":h.delta<0?"n":""}`},h.delta===0?"—":(h.delta>0?"+":"")+np(h.delta)),
-          h.delta!==0&&e("button",{className:"mini",style:{marginLeft:6},onClick:()=>undoHistoryEntry(cur.id,h)},"復原"))))
+        (()=>{const off=ceCancelled(cur.history);return cur.history.map((h,i)=>e("div",{className:`hrow ${off[i]?"off":""}`,key:i},e("span",{className:"ht"},whenText(h.t)),e("span",{style:{flex:1}},h.label),e("span",{className:`hd ${h.delta>0?"p":h.delta<0?"n":""}`},!h.delta?"—":(h.delta>0?"+":"")+np(h.delta)),
+          off[i]?e("span",{className:"note"},"已復原"):ceUndoable(h,false)?e("button",{className:"mini",onClick:()=>undoEntry(cur.id,h)},"復原"):e("span",{style:{width:34}})));})())
     ),
-    modal&&cur&&modal.kind==="leave"&&e(Modal,{title:`${cur.name}｜請假登記`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn in",disabled:leaveBusy,onClick:confirmLeave},leaveBusy?"送出中…":"送出請假"))},
-      e("div",{className:"field"},e("label",null,"假別"),e("select",{className:"inp",value:fLeaveType,onChange:ev=>setFLeaveType(ev.target.value)},["事假","病假"].map(t=>e("option",{key:t,value:t},t)))),
+    modal&&cur&&modal.kind==="leave"&&e(Modal,{title:`${cur.name}｜請假登記`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn in",disabled:!fLeaveDate,onClick:confirmLeave},"送出請假"))},
+      e("div",{className:"field"},e("label",null,"假別"),e("select",{className:"inp",value:fLeaveType,onChange:ev=>setFLeaveType(ev.target.value)},CE_LEAVE_KINDS.map(t=>e("option",{key:t,value:t},t)))),
       e("div",{className:"field"},e("label",null,"請假日期"),e("input",{className:"inp mono",type:"date",value:fLeaveDate,onChange:ev=>setFLeaveDate(ev.target.value)})),
-      e("div",{className:"field"},e("label",null,"備註（選填）"),e("input",{className:"inp",value:fLeaveNote,onChange:ev=>setFLeaveNote(ev.target.value)}))
+      e("div",{className:"field"},e("label",null,"備註（選填）"),e("input",{className:"inp",value:fLeaveNote,onChange:ev=>setFLeaveNote(ev.target.value)})),
+      (cur.leaves||[]).some(l=>l.date===fLeaveDate)&&e("div",{className:"note",style:{color:"var(--gold)"}},"這一天已經登記過請假，送出會改成新的假別。")
     ),
-    modal&&cur&&modal.kind==="rename"&&e(Modal,{title:"編輯學生資料",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",onClick:confirmRename},"儲存"))},
+    modal&&cur&&modal.kind==="rename"&&e(Modal,{title:"編輯學生資料",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",disabled:!fName.trim(),onClick:confirmRename},"儲存"))},
       e("div",{className:"field"},e("label",null,"姓名"),e("input",{className:"inp",value:fName,onChange:ev=>setFName(ev.target.value)})),
       e("div",{className:"set-grid"},
         e("div",{className:"field"},e("label",null,"座號"),e("input",{className:"inp mono",inputMode:"numeric",value:fSeat,onChange:ev=>setFSeat(ev.target.value)})),
@@ -977,10 +1570,10 @@ function App(){
         e("option",{value:""},"未填"),e("option",{value:"男"},"男"),e("option",{value:"女"},"女")))
     ),
     modal&&cur&&modal.kind==="delc"&&e(Modal,{title:`移除 ${cur.name}`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",onClick:()=>removeStudent(cur.id)},"確定移除"))},
-      e("div",{className:"note"},"確定要移除 ",cur.name," 嗎？所有紀錄都會刪除，無法復原。")
+      e("div",{className:"note"},"確定要移除 ",cur.name," 嗎？分數和紀錄會一起刪除。系統會先自動備份，真的按錯可以到教師後台「備份與還原」還原。")
     ),
-    modal&&modal.kind==="add"&&e(Modal,{title:`新增學生到 ${active?.name}`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",onClick:confirmAdd},"新增"))},
-      e("div",{className:"field"},e("label",null,"學生姓名"),e("input",{className:"inp",value:fName,onChange:ev=>setFName(ev.target.value),onKeyDown:ev=>ev.key==="Enter"&&confirmAdd(),placeholder:"輸入姓名後按 Enter",autoFocus:true})),
+    modal&&modal.kind==="add"&&e(Modal,{title:`新增學生到 ${active?.name}`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",disabled:!fName.trim(),onClick:confirmAdd},"新增"))},
+      e("div",{className:"field"},e("label",null,"學生姓名"),e("input",{className:"inp",value:fName,onChange:ev=>setFName(ev.target.value),onKeyDown:ev=>ev.key==="Enter"&&!ev.nativeEvent.isComposing&&confirmAdd(),placeholder:"輸入姓名後按 Enter",autoFocus:true})),
       e("div",{className:"set-grid"},
         e("div",{className:"field"},e("label",null,"座號"),e("input",{className:"inp mono",inputMode:"numeric",value:fSeat,onChange:ev=>setFSeat(ev.target.value)})),
         e("div",{className:"field"},e("label",null,"學號"),e("input",{className:"inp mono",inputMode:"numeric",value:fNum,onChange:ev=>setFNum(ev.target.value)}))),
@@ -988,28 +1581,52 @@ function App(){
         e("option",{value:""},"未填"),e("option",{value:"男"},"男"),e("option",{value:"女"},"女"))),
       e("div",{className:"note"},"座號／學號／性別會同步到後台的「學生名冊」與「每日快照」。留空的話那幾欄會是空白。")
     ),
-    modal&&modal.kind==="addclass"&&e(Modal,{title:"新增班級",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",onClick:confirmAddClass},"新增"))},
-      e("div",{className:"field"},e("label",null,"班級名稱"),e("input",{className:"inp",value:fName,onChange:ev=>setFName(ev.target.value),onKeyDown:ev=>ev.key==="Enter"&&confirmAddClass(),autoFocus:true}))
+    modal&&modal.kind==="groups"&&e(GroupModal,{students,onClose:close,onSave:map=>{if(!Object.keys(map).length){close();return;}const r=dispatch({type:"groupSet",map});if(r){pushToast("分組已儲存",null);close();}}}),
+    modal&&modal.kind==="addclass"&&e(Modal,{title:"新增班級",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",disabled:!fName.trim(),onClick:confirmAddClass},"新增"))},
+      e("div",{className:"field"},e("label",null,"班級名稱"),e("input",{className:"inp",value:fName,onChange:ev=>setFName(ev.target.value),onKeyDown:ev=>ev.key==="Enter"&&!ev.nativeEvent.isComposing&&confirmAddClass(),autoFocus:true}))
     ),
-    modal&&modal.kind==="renclass"&&e(Modal,{title:"重新命名班級",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",onClick:confirmRenClass},"儲存"))},
+    modal&&modal.kind==="renclass"&&e(Modal,{title:"重新命名班級",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",disabled:!fName.trim(),onClick:confirmRenClass},"儲存"))},
       e("div",{className:"field"},e("label",null,"班級名稱"),e("input",{className:"inp",value:fName,onChange:ev=>setFName(ev.target.value)}))
     ),
-    modal&&modal.kind==="delclass"&&e(Modal,{title:`刪除 ${active?.name}`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",onClick:delClass},"確定刪除"))},
-      e("div",{className:"note"},"確定刪除整個「",active?.name,"」嗎？無法復原。")
+    modal&&modal.kind==="delclass"&&active&&e(Modal,{title:`刪除 ${active.name}`,onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",disabled:fConfirm.trim()!==active.name,onClick:delClass},"確定刪除"))},
+      e("div",{className:"note"},"會刪除「",active.name,"」和裡面 ",students.length," 位學生的分數。系統會先自動備份。"),
+      e("div",{className:"field"},e("label",null,`請輸入班級名稱「${active.name}」確認`),e("input",{className:"inp",value:fConfirm,autoFocus:true,onChange:ev=>setFConfirm(ev.target.value)}))
     ),
-    modal&&modal.kind==="reset"&&e(Modal,{title:"清除所有資料",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",onClick:resetAll},"確定清除"))},
-      e("div",{className:"note"},"會刪除所有班級與紀錄並重設市場。建議先「匯出全部備份」。")
+    modal&&modal.kind==="reset"&&active&&e(Modal,{title:"清除所有資料",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn dg",disabled:busy||!fPin||fConfirm.trim()!==active.name,onClick:resetAll},busy?"備份並清除中…":"確定清除"))},
+      e("div",{className:"note",style:{color:"var(--red)"}},"會刪除全部 ",classList.length," 個班級、",classList.reduce((a,c)=>a+c.students.length,0)," 位學生的分數、投資、借款與設定。"),
+      e("div",{className:"note"},"系統會先自動備份，備份成功才會清除。只是要換學期的話，請改用教師後台的「學期結算」，名單會留著。"),
+      e("div",{className:"field"},e("label",null,`請輸入目前班級名稱「${active.name}」確認`),e("input",{className:"inp",value:fConfirm,onChange:ev=>setFConfirm(ev.target.value)})),
+      e("div",{className:"field"},e("label",null,"教師密碼（和教師後台相同）"),e("input",{className:"inp mono",type:"password",autoComplete:"off",value:fPin,onChange:ev=>setFPin(ev.target.value)}))
     ),
-    modal&&modal.kind==="io"&&e(Modal,{lg:true,title:"匯入資料",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",onClick:importData},"匯入"))},
-      e("div",{className:"note"},"貼上備份 JSON，將覆蓋目前所有資料。"),
-      e("textarea",{className:"inp mono",style:{minHeight:160,resize:"vertical"},value:fImport,onChange:ev=>setFImport(ev.target.value)})
+    modal&&modal.kind==="io"&&e(Modal,{lg:true,title:"匯入資料",onClose:close,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:close},"取消"),e("button",{className:"btn pri",disabled:busy||!fPin||!fImport.trim(),onClick:importData},busy?"備份並匯入中…":"匯入"))},
+      e("div",{className:"note"},"貼上「匯出全部備份」的內容，會覆蓋目前所有資料（覆蓋前會先自動備份）。要還原系統的每日備份，請到教師後台的「備份與還原」。"),
+      e("textarea",{className:"inp mono",style:{minHeight:160,resize:"vertical"},value:fImport,onChange:ev=>setFImport(ev.target.value)}),
+      e("div",{className:"field"},e("label",null,"教師密碼（和教師後台相同）"),e("input",{className:"inp mono",type:"password",autoComplete:"off",value:fPin,onChange:ev=>setFPin(ev.target.value)}))
     ),
     kioskMode&&padEl&&e(NumPad,{el:padEl,onDone:()=>{try{padEl.blur();}catch(err){}setPadEl(null);}})
   );
 }
 
+// ===== 分組 =====
+function GroupModal({students,onClose,onSave}){
+  const e=React.createElement;
+  const init=useMemo(()=>Object.fromEntries(students.map(s=>[s.id,s.group||""])),[]);
+  const [map,setMap]=useState(init);const [n,setN]=useState("4");
+  const cnt=Math.min(12,Math.max(2,Math.floor(parseNum(n))||4));
+  const names=[...new Set([...Array.from({length:12},(_,i)=>String(i+1)),...students.map(s=>s.group).filter(Boolean)])];
+  const deal=list=>setMap(Object.fromEntries(list.map((s,i)=>[s.id,String(i%cnt+1)])));
+  const shuffle=()=>{const a=[...students];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}deal(a);};
+  const changed=Object.fromEntries(Object.entries(map).filter(([id,g])=>g!==init[id]));
+  return e(Modal,{lg:true,title:"分組",onClose,foot:e(React.Fragment,null,e("button",{className:"btn gh",onClick:onClose},"取消"),e("button",{className:"btn pri",disabled:!Object.keys(changed).length,onClick:()=>onSave(changed)},"儲存分組"))},
+    e("div",{className:"note"},"分好組之後，多選加分時可以一鍵選整組，排行榜也能改看小組。"),
+    e("div",{style:{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}},"分成",e("input",{className:"inp mono",style:{width:64},inputMode:"numeric",value:n,onChange:ev=>setN(ev.target.value)}),"組",
+      e("button",{className:"btn gh",onClick:()=>deal(students)},"依座號輪流分"),e("button",{className:"btn gh",onClick:shuffle},"隨機分"),e("button",{className:"btn gh",onClick:()=>setMap(Object.fromEntries(students.map(s=>[s.id,""])))},"全部不分組")),
+    e("div",{className:"glist"},students.map(s=>e("label",{key:s.id},e("span",null,s.seatNumber?s.seatNumber+" ":"",s.name),
+      e("select",{className:"inp",value:map[s.id]||"",onChange:ev=>{const v=ev.target.value;setMap(m=>({...m,[s.id]:v}));}},e("option",{value:""},"—"),names.map(g=>e("option",{key:g,value:g},groupName(g))))))));
+}
+
 // ===== Overview =====
-function Overview({classList,prices,rate,activeName}){
+function Overview({classList,prices,rate,hide}){
   const e=React.createElement;
   const withNet=classList.map(c=>({c,net:classNet(c,prices,rate)}));
   const maxNet=Math.max(1,...withNet.map(x=>Math.abs(x.net)));
@@ -1021,7 +1638,7 @@ function Overview({classList,prices,rate,activeName}){
       const topS=[...c.students].sort((a,b)=>netWorth(b,prices,rate)-netWorth(a,prices,rate))[0];
       return e("div",{className:"ovcard",key:c.id},e("h3",null,c.name),e("div",{className:"note"},c.students.length," 位學生"),
         e("div",{className:"big"},money(net,1),e("span",{style:{fontSize:13,color:"var(--soft)",fontFamily:"var(--cjk)"}}," 分")),
-        e("div",{className:"note"},"身價第一：",topS?`${topS.name}（${np(netWorth(topS,prices,rate))}）`:"—"));
+        e("div",{className:"note"},"身價第一：",topS?topS.name+(hide?"":`（${np(netWorth(topS,prices,rate))}）`):"—"));
     })),
     e("div",{className:"panel",style:{marginTop:16}},
       e("div",{style:{fontWeight:700,marginBottom:4}},"班級身價對比"),
@@ -1035,66 +1652,128 @@ function Overview({classList,prices,rate,activeName}){
       e("div",{className:"board"},top.map(({s,cname},i)=>e("div",{className:"brow",key:s.id},
         e("div",{className:`rank ${i<3?"g"+(i+1):""}`},i+1),
         e("div",{className:"who"},s.name),e("div",{className:"tag"},cname),
-        e("div",{className:"nw"},np(netWorth(s,prices,rate))))))));
+        !hide&&e("div",{className:"nw"},np(netWorth(s,prices,rate))))))));
 }
 
 // ===== Scoreboard =====
-function Scoreboard({active,students,settings,prices,rate,open,applyDelta,undoLast,setTab,setTradeId,loadDemo}){
+const SORTS=[["seat","座號"],["group","小組"],["high","分數高到低"],["low","分數低到高"]];
+function Scoreboard({active,students,settings,prices,rate,today,open,applyDelta,applyMany,undoLast,undoBatch,lastBatch,cancelLeave,setTab,setTradeId,loadDemo}){
   const e=React.createElement;
+  const [q,setQ]=useState("");
+  const [sort,setSort]=useState(()=>lsGet(LS_SORT)||"seat");
+  const [picking,setPicking]=useState(false);
+  const [sel,setSel]=useState([]);
   if(!active) return e("div",{className:"empty"},e("h2",null,"沒有班級"));
   if(students.length===0) return e("div",{className:"empty"},e("h2",null,active.name," 還沒有學生"),
     e("div",{style:{display:"flex",gap:10,justifyContent:"center",marginTop:16}},
       e("button",{className:"btn pri",onClick:()=>open("add")},"＋ 新增學生"),
       e("button",{className:"btn gh",onClick:loadDemo},"載入示範名單")));
+
+  const key=q.normalize("NFKC").trim();
+  const away=students.map(s=>({s,lv:ceLeaveOn(s,today)})).filter(x=>x.lv);
+  const awayIds=new Set(away.map(x=>x.s.id));
+  const groups=[...new Set(students.map(s=>s.group).filter(Boolean))].sort((a,b)=>(parseNum(a)-parseNum(b))||(a<b?-1:1));
+  const shown=students.filter(s=>!key||s.name.includes(key)||String(s.seatNumber||"")===key);
+  if(sort==="high"||sort==="low") shown.sort((a,b)=>sort==="high"?b.points-a.points:a.points-b.points);
+  if(sort==="group") shown.sort((a,b)=>{const x=groups.indexOf(a.group),y=groups.indexOf(b.group);return (x<0?999:x)-(y<0?999:y);});
+  const picked=sel.filter(id=>students.some(s=>s.id===id));
+  const toggle=id=>setSel(a=>a.includes(id)?a.filter(x=>x!==id):[...a,id]);
+  const present=students.filter(s=>!awayIds.has(s.id));
+  const pick=list=>setSel(list.map(s=>s.id));
+  const many=(label,delta)=>{if(applyMany(picked,label,delta)) setSel([]);};
+  const acts=[["答題","答題",settings.answer],["習作","習作100",settings.workbook],["助人","協助同學解決錯題",settings.help],...settings.custom.map(c=>[c.label,ceCustomLabel(c),c.delta])];
+  const sign=d=>(d>0?"+":"")+np(d);
+
   return e(React.Fragment,null,
-    e("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:14}},
+    e("div",{className:"bhead"},
       e("div",{style:{fontWeight:700}},active.name,e("span",{className:"note",style:{marginLeft:8}},students.length," 人")),
-      e("div",{style:{display:"flex",gap:8}},
+      e("div",{className:"bbtns"},
+        e("button",{className:`btn ${picking?"in":"gr"}`,onClick:()=>{setPicking(p=>!p);setSel([]);}},picking?"結束多選":"👥 全班／多選加分"),
+        e("button",{className:"btn gh",onClick:()=>open("groups")},"分組"),
         e("button",{className:"btn gh",onClick:()=>open("examtargetbulk")},"🎯 全班設定目標"),
+        e("button",{className:"btn gh",onClick:()=>open("examnew")},"🆕 開始新的月考"),
         e("button",{className:"btn gh",onClick:()=>open("add")},"＋ 新增學生"))),
-    e("div",{className:"grid"},students.map(s=>{
-      const owed=totalOwed(s,rate);
-      const av=totalAssetValue(s,prices);
-      return e("div",{className:"card",key:s.id},
-        e("div",{className:"row1"},e("span",{className:"nm",onClick:()=>open("detail",s.id)},s.name),e("div",{className:"pts"},np(s.points),e("small",null,"分"))),
-        e("div",{className:"badges"},av>0.01&&e("span",{className:"bdg eth"},"投資 ",np(av)),owed>0.01&&e("span",{className:"bdg debt"},"欠 ",np(owed)),
+    e("div",{className:"attend"},
+      e("span",null,"📋 今天 ",today.slice(5).replace("-","/"),"　應到 ",e("b",null,students.length),"　請假 ",e("b",null,away.length),"　實到 ",e("b",null,present.length)),
+      away.map(({s,lv})=>e("span",{key:s.id,className:"away"},"🌴 ",s.seatNumber?s.seatNumber+" ":"",s.name," ",lv.kind,e("button",{title:"取消這筆請假",onClick:()=>{if(window.confirm(`取消 ${s.name} 今天的${lv.kind}？`)) cancelLeave(s,lv);}},"✕")))),
+    e("div",{className:"bfind"},
+      e("input",{className:"inp",placeholder:"🔍 找姓名或座號",value:q,onChange:ev=>setQ(ev.target.value)}),
+      e("select",{className:"inp",value:sort,"aria-label":"排序",onChange:ev=>{setSort(ev.target.value);lsSet(LS_SORT,ev.target.value);}},SORTS.map(([k,l])=>e("option",{key:k,value:k},"排序：",l)))),
+    lastBatch&&e("div",{className:"batch"},e("span",null,"剛才：",e("b",null,lastBatch.label)," ",sign(lastBatch.delta),"（",lastBatch.n," 人）"),e("button",{className:"btn gh",onClick:undoBatch},"↩️ 復原這一批")),
+    picking&&e("div",{className:"selbar"},
+      e("div",{className:"chips"},
+        e("button",{className:"chip",onClick:()=>pick(present)},`全班${away.length?"（請假 "+away.length+" 位不選）":""}`),
+        groups.map(g=>e("button",{key:g,className:"chip",onClick:()=>{const ids=present.filter(s=>s.group===g).map(s=>s.id);setSel(a=>[...new Set([...a,...ids])]);}},groupName(g))),
+        e("button",{className:"chip",onClick:()=>pick(present.filter(s=>!picked.includes(s.id)))},"反選"),
+        e("button",{className:"chip",disabled:!picked.length,onClick:()=>setSel([])},"清空"),
+        e("span",{className:"note"},"已選 ",e("b",null,picked.length)," 位，再按要加的項目：")),
+      e("div",{className:"chips"},
+        acts.map(([txt,label,d])=>e("button",{key:label,className:`btn ${d>0?"gr":"dg"}`,disabled:!picked.length||!d,onClick:()=>many(label,d)},txt," ",sign(d))),
+        e("button",{className:"btn dg",disabled:!picked.length,onClick:()=>open("forget",null,{sids:picked,done:()=>setSel([])})},"忘物"),
+        e("button",{className:"btn gh",disabled:!picked.length,onClick:()=>open("adjust",null,{sids:picked,done:()=>setSel([])})},"其他分數…"))),
+    shown.length===0&&e("div",{className:"empty"},"找不到「",key,"」"),
+    e("div",{className:`grid ${picking?"pickgrid":""}`},shown.map(s=>{
+      const owed=totalOwed(s,rate),av=totalAssetValue(s,prices),lv=ceLeaveOn(s,today),on=picked.includes(s.id);
+      const head=e("div",{className:"row1"},e("span",{className:"nm",onClick:picking?undefined:()=>open("detail",s.id)},s.seatNumber&&e("i",{className:"seat"},s.seatNumber),s.name),e("div",{className:"pts"},np(s.points),e("small",null,"分")));
+      if(picking) return e("button",{className:`card pick ${on?"on":""} ${lv?"isaway":""}`,key:s.id,"aria-pressed":on,onClick:()=>toggle(s.id)},head,
+        e("div",{className:"badges"},on&&e("span",{className:"bdg eth"},"✓ 已選"),lv&&e("span",{className:"bdg away"},lv.kind),s.group&&e("span",{className:"bdg grp"},groupName(s.group))));
+      return e("div",{className:`card ${lv?"isaway":""}`,key:s.id},head,
+        e("div",{className:"badges"},lv&&e("span",{className:"bdg away"},"🌴 ",lv.kind),s.group&&e("span",{className:"bdg grp"},groupName(s.group)),av>0.01&&e("span",{className:"bdg eth"},"投資 ",np(av)),owed>0.01&&e("span",{className:"bdg debt"},"欠 ",np(owed)),
           s.examTargetSetAt&&!s.examGraded&&e("span",{className:"bdg exam"},"🎯 目標 ",s.examTarget,"分")),
         e("div",{className:"qbtns"},
           e("button",{className:"qbtn pos",onClick:()=>applyDelta(s.id,"答題",settings.answer)},"答題"),
           e("button",{className:"qbtn pos",onClick:()=>applyDelta(s.id,"習作100",settings.workbook)},"習作"),
           e("button",{className:"qbtn pos",onClick:()=>applyDelta(s.id,"協助同學解決錯題",settings.help)},"助人"),
           e("button",{className:"qbtn neg",onClick:()=>open("forget",s.id)},"忘物")),
+        settings.custom.length>0&&e("div",{className:"cbtns"},settings.custom.map(c=>e("button",{key:c.id,className:`qbtn ${c.delta>0?"pos":"neg"}`,onClick:()=>applyDelta(s.id,ceCustomLabel(c),c.delta)},c.label," ",sign(c.delta)))),
         e("div",{className:"more"},
           e("button",{className:"mini",onClick:()=>open("examtarget",s.id)},"🎯 月考目標"),
-          e("button",{className:"mini",onClick:()=>open("examscore",s.id)},"📝 月考成績"),
-          // 「輔導」按鈕已移除（學生端與老師端都沒有）：輔導加分改由教師後台的「輔導配對」結算，進步分數由月考紀錄自動計算
+          e("button",{className:"mini",onClick:()=>open("examscore",s.id)},s.examGraded?"📝 更正成績":"📝 月考成績"),
+          // 「輔導」按鈕已移除：輔導加分改由教師後台的「輔導配對」結算，進步分數由月考紀錄自動計算
           e("button",{className:"mini",onClick:()=>{setTradeId(s.id);setTab("market");}},"投資"),
           e("button",{className:"mini",onClick:()=>open("borrow",s.id)},"借貸"),
           e("button",{className:"mini",onClick:()=>open("leave",s.id)},"請假"),
-          e("button",{className:"mini",disabled:!s.history.length,onClick:()=>undoLast(s.id)},"↩️ 復原"),
+          e("button",{className:"mini",disabled:ceUndoIndex(s.history)<0,onClick:()=>undoLast(s.id)},"↩️ 復原"),
           e("button",{className:"mini",onClick:()=>open("detail",s.id)},"明細")));
     })));
 }
 
 // ===== Leaderboard =====
-function Leaderboard({ranked,prices,rate,className}){
+const RANK_MODES=[["all","全班身價"],["top","只列前幾名"],["week","近 7 天表現"],["group","小組"]];
+function Leaderboard({students,prices,rate,className,settings,setS}){
   const e=React.createElement;
-  if(ranked.length===0) return e("div",{className:"empty"},e("h2",null,className," 目前沒有資料"));
-  const top=ranked.slice(0,3),maxNW=Math.max(1,...top.map(s=>netWorth(s,prices,rate)));
+  const mode=settings.rankMode,hide=settings.hidePoints;
+  const pills=e("div",{className:"chips",style:{marginBottom:12}},RANK_MODES.map(([k,l])=>e("button",{key:k,className:`chip ${k===mode?"sel":""}`,onClick:()=>k!==mode&&setS({rankMode:k})},l)));
+  let rows,note="";
+  if(mode==="week"){
+    const since=nowMs()-7*86400000;
+    rows=students.map(s=>({id:s.id,name:s.name,val:ceRecentPraise(s,since)})).filter(x=>x.val>0);
+    note="近 7 天在課堂上得到的表現加分（答題、習作、助人、自訂加分…），不含投資、借貸和月考，每週都是新的開始。";
+  }else if(mode==="group"){
+    const g={};students.filter(s=>s.group).forEach(s=>(g[s.group]||(g[s.group]=[])).push(s));
+    rows=Object.keys(g).map(k=>({id:k,name:groupName(k),val:r1(g[k].reduce((a,s)=>a+netWorth(s,prices,rate),0)/g[k].length),comp:g[k].map(s=>s.name).join("、")}));
+    note=rows.length?"小組每人平均身價，人數不同也能比。":"還沒有分組。請到「記分板 → 分組」先分好。";
+  }else{
+    rows=students.map(s=>{const owed=totalOwed(s,rate),av=totalAssetValue(s,prices);return {id:s.id,name:s.name,val:netWorth(s,prices,rate),comp:mode==="all"&&!hide?"分數 "+np(s.points)+(av>0.01?` · 投資 ${np(av)}`:"")+(owed>0.01?` · 欠 ${np(owed)}`:""):""};});
+    if(mode==="top") note=`只列身價前 ${settings.rankTop} 名，其他同學不會顯示。`;
+  }
+  rows.sort((a,b)=>b.val-a.val);
+  if(mode==="top") rows=rows.slice(0,settings.rankTop);
+  const showVal=!(hide&&(mode==="all"||mode==="top"));
+  const top=rows.slice(0,3),max=Math.max(1,...top.map(x=>x.val));
   const order=[1,0,2],colors=["var(--gold)","#AEB6BB","#C88A5C"],medals=["🥇","🥈","🥉"];
-  return e("div",{style:{marginTop:18}},
+  return e("div",{style:{marginTop:18}},pills,
     e("div",{style:{fontWeight:700,marginBottom:4}},className),
-    e("div",{className:"podium"},order.map(oi=>{
-      const s=top[oi];if(!s) return null;const nw=netWorth(s,prices,rate),hh=50+nw/maxNW*90;
-      return e("div",{className:"pod",key:s.id},e("div",{className:"medal"},medals[oi]),e("div",{className:"pname"},s.name),e("div",{className:"pval"},np(nw)),
-        e("div",{className:"bar",style:{height:hh,background:colors[oi]}}));
-    })),
-    e("div",{className:"board"},ranked.map((s,i)=>{
-      const nw=netWorth(s,prices,rate),owed=totalOwed(s,rate),av=totalAssetValue(s,prices);
-      return e("div",{className:"brow",key:s.id},e("div",{className:`rank ${i<3?"g"+(i+1):""}`},i+1),e("div",{className:"who"},s.name),
-        e("div",{className:"comp"},"分數 ",np(s.points),av>0.01?` · 投資 ${np(av)}`:"",owed>0.01?` · 欠 ${np(owed)}`:""),
-        e("div",{className:"nw"},np(nw)));
-    })));
+    note&&e("div",{className:"note",style:{marginBottom:10}},note),
+    rows.length===0?mode!=="group"&&e("div",{className:"empty"},e("h2",null,mode==="week"?"近 7 天還沒有表現加分":className+" 目前沒有資料")):
+    e(React.Fragment,null,
+      e("div",{className:"podium"},order.map(oi=>{
+        const x=top[oi];if(!x) return null;
+        return e("div",{className:"pod",key:x.id},e("div",{className:"medal"},medals[oi]),e("div",{className:"pname"},x.name),showVal&&e("div",{className:"pval"},np(x.val)),
+          e("div",{className:"bar",style:{height:showVal?50+Math.max(0,x.val)/max*90:[140,110,86][oi],background:colors[oi]}}));
+      })),
+      e("div",{className:"board"},rows.map((x,i)=>e("div",{className:"brow",key:x.id},e("div",{className:`rank ${i<3?"g"+(i+1):""}`},i+1),e("div",{className:"who"},x.name),
+        x.comp&&e("div",{className:"comp"},x.comp),showVal&&e("div",{className:"nw"},np(x.val)))))));
 }
 
 // ===== K 線圖（SVG，含均線；有真實成交量才畫成交量） =====
@@ -1229,60 +1908,114 @@ function LoanCenter({students,rate,repay,fRepay,setFRepay}){
 }
 
 // ===== Settings =====
+// 數字欄：打字時只改畫面，離開欄位或按 Enter 才檢查並儲存，所以小數、負數、清空重打都沒問題
+function NumField({label,value,min,max,onCommit,style}){
+  const e=React.createElement;
+  const [txt,setTxt]=useState(String(value));const [err,setErr]=useState("");const editing=useRef(false);
+  useEffect(()=>{if(!editing.current) setTxt(String(value));},[value]);
+  const commit=()=>{
+    editing.current=false;const v=parseNum(txt);
+    if(!Number.isFinite(v)||v<min||v>max){setErr(`要填 ${min}～${max}，已改回 ${value}`);setTxt(String(value));return;}
+    setErr("");setTxt(String(v));if(v!==value&&onCommit(v)===false) setTxt(String(value));
+  };
+  return e("div",{className:"field",style},label&&e("label",null,label),
+    e("input",{className:"inp mono",inputMode:"decimal",value:txt,onFocus:()=>{editing.current=true;},onChange:ev=>{editing.current=true;setTxt(ev.target.value);setErr("");},onBlur:commit,onKeyDown:ev=>ev.key==="Enter"&&ev.target.blur()}),
+    err&&e("div",{className:"note",style:{color:"var(--red)"}},err));
+}
+function TextField({label,value,onCommit,placeholder,onDraft}){
+  const e=React.createElement;
+  const [txt,setTxt]=useState(value);const editing=useRef(false);
+  useEffect(()=>{if(!editing.current) setTxt(value);},[value]);
+  return e("div",{className:"field"},label&&e("label",null,label),
+    e("input",{className:"inp mono",value:txt,placeholder,onFocus:()=>{editing.current=true;},onChange:ev=>{setTxt(ev.target.value);if(onDraft) onDraft(ev.target.value);},
+      onBlur:()=>{editing.current=false;const v=txt.trim();setTxt(v);if(v!==value) onCommit(v);},onKeyDown:ev=>ev.key==="Enter"&&ev.target.blur()}));
+}
+const pct = x => Math.round(x*1e6)/1e4;   // 0.05 → 5，避免 7.000000000000001 這種尾數
+
 function Settings({settings,setS,open,exportData,loadDemo,active,lastSaved,dbUrl,canDelClass,setKioskMode}){
   const e=React.createElement;
-  const numField=(label,key,val)=>e("div",{className:"field"},e("label",null,label),
-    e("input",{className:"inp mono",value:val,onChange:ev=>setS({[key]:ev.target.value===""?"":Number(ev.target.value)})}));
-  const kiosk = settings.kiosk || {enabled:false,pin:"",cooldown:8};
+  const kiosk=settings.kiosk;
+  const [pin,setPin]=useState(kiosk.pin);
+  const [item,setItem]=useState("");
+  const [cName,setCName]=useState("");const [cPts,setCPts]=useState("");const [cSign,setCSign]=useState(1);
+  const title=(t,sub)=>e("div",{style:{marginBottom:12}},e("div",{style:{fontWeight:700}},t),sub&&e("div",{className:"note"},sub));
+  const num=(label,key,min,max)=>e(NumField,{label,value:settings[key],min,max,onCommit:v=>setS({[key]:v})});
+  const tut=(label,key,max)=>e(NumField,{label,value:settings.tutor[key],min:0,max,onCommit:v=>setS({tutor:{[key]:v}})});
+  const addItem=()=>{const v=item.trim();if(v&&setS({items:[...settings.items,v]})) setItem("");};
+  const addCustom=()=>{const v=parseNum(cPts);if(setS({custom:[...settings.custom,{id:uid(),label:cName,delta:cSign*Math.abs(v),kiosk:false}]})){setCName("");setCPts("");}};
+  const setBand=(i,patch)=>setS({bands:settings.bands.map((b,j)=>j===i?{...b,...patch}:b)});
+  const saveCustom=(id,patch)=>setS({custom:settings.custom.map(c=>c.id===id?{...c,...patch}:c)});
 
   return e("div",{style:{marginTop:18,display:"flex",flexDirection:"column",gap:16}},
     e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:12}},"目前班級：",active?.name),
+      title("目前班級："+(active?active.name:"")),
       e("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
         e("button",{className:"btn pri",onClick:()=>open("add")},"＋ 新增學生"),
-        e("button",{className:"btn gh",onClick:loadDemo},"載入示範名單"),
+        active&&active.students.length===0&&e("button",{className:"btn gh",onClick:loadDemo},"載入示範名單"),
+        e("button",{className:"btn gh",onClick:()=>open("groups")},"分組"),
         e("button",{className:"btn gh",onClick:()=>open("renclass")},"重新命名班級"),
         e("button",{className:"btn dg",disabled:!canDelClass,onClick:()=>open("delclass")},"刪除此班級"))),
     e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:12}},"加分／扣分數值"),
-      e("div",{className:"set-grid"},numField("答題","answer",settings.answer),numField("習作 100","workbook",settings.workbook),numField("協助同學","help",settings.help),numField("忘帶用具（負數）","forget",settings.forget))),
+      title("加分／扣分數值","改完離開欄位就會儲存。"),
+      e("div",{className:"set-grid"},num("答題加幾分","answer",0,100),num("習作 100 加幾分","workbook",0,100),num("協助同學加幾分","help",0,100),
+        e(NumField,{label:"忘帶用具，每樣扣幾分",value:Math.abs(settings.forget),min:0,max:100,onCommit:v=>setS({forget:v?-v:0})}))),
     e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:12}},"輔導加分"),
+      title("自訂加扣分項目","例如「秩序良好 +2」「缺交作業 −1」。會變成每位學生卡片上的按鈕，也能用在全班／多選加分。加分的項目在教師後台算「正向參與」。"),
+      settings.custom.map(c=>e("div",{key:c.id,className:"crow2"},
+        e("b",{style:{flex:1}},c.label),
+        e(NumField,{value:c.delta,min:-100,max:100,style:{width:96},onCommit:v=>saveCustom(c.id,{delta:v})}),
+        e("label",{className:"check"},e("input",{type:"checkbox",checked:c.kiosk,onChange:ev=>saveCustom(c.id,{kiosk:ev.target.checked})}),e("span",{className:"note"},"大螢幕也顯示")),
+        e("button",{className:"mini",onClick:()=>setS({custom:settings.custom.filter(x=>x.id!==c.id)})},"刪除"))),
+      settings.custom.length<12&&e("div",{className:"crow2"},
+        e("input",{className:"inp",style:{flex:1,minWidth:130},maxLength:12,placeholder:"項目名稱（最多 12 字）",value:cName,onChange:ev=>setCName(ev.target.value)}),
+        e("select",{className:"inp",style:{width:84},value:cSign,"aria-label":"加分或扣分",onChange:ev=>setCSign(Number(ev.target.value))},e("option",{value:1},"加分"),e("option",{value:-1},"扣分")),
+        e("input",{className:"inp mono",style:{width:80},inputMode:"decimal",placeholder:"幾分",value:cPts,onChange:ev=>setCPts(ev.target.value)}),
+        e("button",{className:"btn gr",disabled:!cName.trim()||!parseNum(cPts),onClick:addCustom},"新增"))),
+    e("div",{className:"panel"},
+      title("用具清單","「忘物」視窗裡可以勾選的東西。"),
+      e("div",{className:"chips"},settings.items.map(it=>e("span",{key:it,className:"tagx"},it,settings.items.length>1&&e("button",{title:"移除 "+it,onClick:()=>setS({items:settings.items.filter(x=>x!==it)})},"✕"))),
+        e("input",{className:"inp",style:{width:140},maxLength:12,placeholder:"新增用具",value:item,onChange:ev=>setItem(ev.target.value),onKeyDown:ev=>ev.key==="Enter"&&!ev.nativeEvent.isComposing&&addItem()}),
+        e("button",{className:"btn gh",disabled:!item.trim(),onClick:addItem},"新增"))),
+    e("div",{className:"panel"},
+      title("月考達標加分","依學生自己設定的目標落在哪一級加分（不是看實際考幾分）。"),
+      settings.bands.map((b,i)=>e("div",{key:i,className:"crow2"},"目標",e(NumField,{value:b.min,min:0,max:100,style:{width:90},onCommit:v=>setBand(i,{min:v})}),"分以上，達標加",e(NumField,{value:b.pts,min:0,max:100,style:{width:80},onCommit:v=>setBand(i,{pts:v})}),"分",
+        settings.bands.length>1&&e("button",{className:"mini",onClick:()=>setS({bands:settings.bands.filter((_,j)=>j!==i)})},"刪除"))),
+      settings.bands.length<10&&e("button",{className:"btn gh",onClick:()=>{const m=Math.max(0,settings.bands[settings.bands.length-1].min-10);setS({bands:[...settings.bands,{min:m,pts:1}]});}},"＋ 新增一級")),
+    e("div",{className:"panel"},
+      title("輔導加分","在教師後台「輔導配對」結算時使用。"),
+      e("div",{className:"set-grid"},tut("進步超過幾分才加","threshold",100),tut("基本加分","base",100),tut("超過後每分再加","perPoint",20))),
+    e("div",{className:"panel"},
+      title("借貸"),
+      e("div",{className:"set-grid"},e(NumField,{label:"每日利率（%）",value:pct(settings.loanRate),min:0,max:20,onCommit:v=>setS({loanRate:Math.round(v*1e4)/1e6})}))),
+    e("div",{className:"panel"},
+      title("公開畫面顯示什麼","排行榜和大螢幕全班都看得到，可以選擇不公開每個人的分數。"),
       e("div",{className:"set-grid"},
-        e("div",{className:"field"},e("label",null,"進步門檻"),e("input",{className:"inp mono",value:settings.tutor.threshold,onChange:ev=>setS({tutor:{...settings.tutor,threshold:Number(ev.target.value)}})})),
-        e("div",{className:"field"},e("label",null,"基本加分"),e("input",{className:"inp mono",value:settings.tutor.base,onChange:ev=>setS({tutor:{...settings.tutor,base:Number(ev.target.value)}})})),
-        e("div",{className:"field"},e("label",null,"每分加分"),e("input",{className:"inp mono",value:settings.tutor.perPoint,onChange:ev=>setS({tutor:{...settings.tutor,perPoint:Number(ev.target.value)}})})))),
+        e("div",{className:"field"},e("label",null,"排行榜顯示方式"),e("select",{className:"inp",value:settings.rankMode,onChange:ev=>setS({rankMode:ev.target.value})},RANK_MODES.map(([k,l])=>e("option",{key:k,value:k},l)))),
+        settings.rankMode==="top"&&num("列出前幾名","rankTop",1,50)),
+      e("label",{className:"check"},e("input",{type:"checkbox",checked:settings.hidePoints,onChange:ev=>setS({hidePoints:ev.target.checked})}),e("span",{className:"note"},"大螢幕名字牌、總覽和身價排行榜不顯示個人分數與欠款（學生點進自己的名字仍看得到自己的分數）"))),
     e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:12}},"借貸"),
-      e("div",{className:"set-grid"},
-        e("div",{className:"field"},e("label",null,"每日利率（%）"),e("input",{className:"inp mono",value:settings.loanRate*100,onChange:ev=>setS({loanRate:Number(ev.target.value)/100})})))),
-    e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:6}},"投資市場"),
+      title("投資市場"),
       e("div",{className:"note"},"乙太幣、黃金、大盤指數（台灣加權指數）三個標的，接的是真實市場行情（乙太幣來自 CoinGecko，黃金、大盤指數來自 Yahoo Finance），每 15 分鐘由後端自動更新一次。買進的漲跌放大倍數預設 5 倍，要改請到 Apps Script「指令碼屬性」設定 CE_LEVERAGE（1～10）。"),
-      e("div",{className:"note",style:{marginTop:6}},"真實行情需要老師在 Apps Script 執行一次 ",e("code",null,"setupMarketTrigger_()")," 設定定期更新，詳情看 Code.gs 開頭的說明。"),
       e("div",{className:"note",style:{marginTop:6}},"想讓學生自己買賣，可以把 ",e("code",null,"invest.html")," 這個網址給學生，他們選自己的名字後就能獨立操作，不用透過這個管理畫面。")),
     e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:6}},"🖥️ 大螢幕自助登記模式"),
-      e("div",{className:"note",style:{marginBottom:12}},"讓孩子自己在教室電視／平板上點自己的名字，登記答題、忘物、投資、借貸、請假。啟動後畫面會鎖住，只能做這些操作，要離開需要輸入下面設定的 PIN 碼。"),
+      title("🖥️ 大螢幕自助登記模式","讓孩子自己在教室電視／平板上點自己的名字，登記答題、忘物、投資、借貸、請假。啟動後畫面會鎖住，只能做這些操作，要離開需要輸入下面設定的 PIN 碼。"),
       e("div",{className:"set-grid"},
-        e("div",{className:"field"},e("label",null,"退出用 PIN 碼"),e("input",{className:"inp mono",value:kiosk.pin,onChange:ev=>setS({kiosk:{...kiosk,pin:ev.target.value}}),placeholder:"例如 1234"})),
-        e("div",{className:"field"},e("label",null,"每次操作冷卻秒數"),e("input",{className:"inp mono",value:kiosk.cooldown,onChange:ev=>setS({kiosk:{...kiosk,cooldown:Math.max(0,Number(ev.target.value)||0)}})}))),
+        e(TextField,{label:"退出用 PIN 碼",value:kiosk.pin,placeholder:"例如 1234",onDraft:setPin,onCommit:v=>setS({kiosk:{pin:v}})}),
+        e(NumField,{label:"每次操作冷卻秒數",value:kiosk.cooldown,min:0,max:600,onCommit:v=>setS({kiosk:{cooldown:v}})})),
       e("div",{style:{marginTop:12}},
-        e("button",{
-          className:"btn in",
-          disabled:!kiosk.pin,
-          onClick:()=>setKioskMode(true)
-        },"🖥️ 啟動大螢幕模式")),
-      !kiosk.pin&&e("div",{className:"note",style:{color:"var(--red)",marginTop:6}},"請先設定 PIN 碼才能啟動（不然畫面鎖住後就沒辦法離開了）。")),
+        e("button",{className:"btn in",disabled:!pin.trim(),onClick:()=>setKioskMode(true)},"🖥️ 啟動大螢幕模式")),
+      !pin.trim()&&e("div",{className:"note",style:{color:"var(--red)",marginTop:6}},"請先設定 PIN 碼才能啟動（不然畫面鎖住後就沒辦法離開了）。")),
     e("div",{className:"panel"},
-      e("div",{style:{fontWeight:700,marginBottom:8}},"資料安全"),
-      e("div",{className:"saved",style:{marginBottom:10}},e("span",{className:"dot"}),"資料存在 Google 雲端硬碟",lastSaved?` · 上次儲存 ${clock(lastSaved)}`:""),
-      !HAS_GS&&e("div",{className:"note",style:{color:"var(--red)",marginBottom:10}},"⚠️ 尚未設定 SCRIPT_URL！請編輯 index.html 頂部的 SCRIPT_URL 常數，貼上你的 Apps Script 部署網址。目前為離線模式，資料只存在瀏覽器 localStorage。"),
+      title("教師後台與資料安全"),
+      e("div",{className:"saved",style:{marginBottom:10}},e("span",{className:"dot"}),"資料存在 Google 雲端硬碟，每天自動備份",lastSaved?` · 上次儲存 ${clock(lastSaved)}`:""),
       e("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
+        teacherUrl()&&e("a",{className:"btn pri",href:teacherUrl(),target:"_blank",rel:"noreferrer",style:{textDecoration:"none"}},"🧑‍🏫 開啟教師後台"),
         dbUrl&&e("a",{className:"btn in",href:dbUrl,target:"_blank",rel:"noreferrer",style:{textDecoration:"none"}},"📊 開啟後台試算表"),
         e("button",{className:"btn gr",onClick:exportData},"匯出全部備份"),
         e("button",{className:"btn gh",onClick:()=>open("io")},"匯入資料"),
-        e("button",{className:"btn dg",onClick:()=>open("reset")},"清除全部"))));
+        e("button",{className:"btn dg",onClick:()=>open("reset")},"清除全部")),
+      e("div",{className:"note",style:{marginTop:8}},"誰需要關心、輔導配對、整班登記月考、學期結算、還原備份、給家長的報告，都在教師後台（要輸入教師密碼）。",
+        !teacherUrl()&&" 想從這裡直接打開後台：先在教師後台的「在別台電腦開後台」產生網址，再從後台按一次「開啟計分板」，這台電腦就會出現按鈕。")));
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App,null));
